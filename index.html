@@ -1733,16 +1733,45 @@ async function boot(){
 
 /* ----- people (Settings) ----- */
 function usersCardHtml(){
+  const roles=Object.keys(ROLES).filter(r=>role==='master'||r!=='master');
   return`<div class="card"><h2>People who can sign in</h2>
-    <p class="muted" style="margin:0 0 10px">To add a person: in Supabase open Authentication, then Users, then Add user. Come back here and give them a role. New people have no access until you do.</p>
+    <p class="muted" style="margin:0 0 12px">Add an employee here. They sign in with this email and password. To stop someone, choose No access, or delete them.</p>
+    <div class="card" style="background:var(--bg,#f6f4ee);margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Add a person</h3>
+      <div class="grid2"><label class="field"><span>Name</span><input type="text" id="np-name" autocomplete="off"></label>
+      <label class="field"><span>Email</span><input type="email" id="np-email" autocomplete="off"></label>
+      <label class="field"><span>Password (8+ characters)</span><input type="text" id="np-pass" autocomplete="off"></label>
+      <label class="field"><span>Role</span><select id="np-role">${roles.map(r=>`<option value="${r}" ${r==='staff'?'selected':''}>${ROLES[r].label}</option>`).join('')}</select></label></div>
+      <div style="margin-top:10px"><button class="btn primary" data-adduser="1">Create login</button></div></div>
     <div id="usersBox"><p class="muted">Loading…</p></div></div>`;
 }
+async function callUsers(body){
+  const {data,error}=await sb.functions.invoke('manage-users',{body});
+  if(error){let m=error.message||'Request failed';try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}
+    if(/Failed to send|not found|404/i.test(m))m='The user service is not set up yet. Deploy the manage-users function in Supabase first.';
+    throw new Error(m)}
+  if(data&&data.error)throw new Error(data.error);return data;
+}
+async function addUser(){
+  const body={action:'create',name:$('#np-name').value.trim(),email:$('#np-email').value.trim(),password:$('#np-pass').value,role:$('#np-role').value};
+  if(!body.email||!body.password){toast('Enter an email and a password');return}
+  try{await callUsers(body);toast('Login created');await loadUsers();['#np-name','#np-email','#np-pass'].forEach(i=>$(i).value='')}catch(e){toast(e.message)}
+}
+async function pwUser(id){
+  const p=prompt('New password for this person (8 or more characters):');if(!p)return;
+  try{await callUsers({action:'setpass',id,password:p});toast('Password changed')}catch(e){toast(e.message)}
+}
+async function delUser(id,email){
+  if(!confirm('Delete the login for '+email+'? This cannot be undone.'))return;
+  try{await callUsers({action:'delete',id});toast('Deleted');await loadUsers()}catch(e){toast(e.message)}
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-adduser],[data-pwuser],[data-deluser]');if(!t||!REAL)return;
+  if(t.dataset.adduser)addUser();else if(t.dataset.pwuser)pwUser(t.dataset.pwuser);else if(t.dataset.deluser)delUser(t.dataset.deluser,t.dataset.email)});
 async function loadUsers(){
   const box=$('#usersBox');if(!box||!REAL)return;
   const {data,error}=await sb.from('profiles').select('*').order('email');
   if(error){box.innerHTML='<p class="muted">Could not load the list of people.</p>';return}
   const roles=Object.keys(ROLES).filter(r=>role==='master'||r!=='master');
-  box.innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>${data.map(u=>`<tr><td style="min-width:140px"><input type="text" id="un-${u.id}" value="${esc(u.name||'')}" aria-label="Name"></td><td>${esc(u.email)}</td><td style="min-width:170px"><select id="ur-${u.id}" aria-label="Role" ${u.id===ME.id?'disabled':''}>${['none',...roles].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${r==='none'?'No access':ROLES[r].label}</option>`).join('')}</select></td><td><button class="btn sm" data-saveuser="${u.id}">Save</button></td></tr>`).join('')}</tbody></table></div>`;
+  box.innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>${data.map(u=>`<tr><td style="min-width:140px"><input type="text" id="un-${u.id}" value="${esc(u.name||'')}" aria-label="Name"></td><td>${esc(u.email)}</td><td style="min-width:170px"><select id="ur-${u.id}" aria-label="Role" ${u.id===ME.id?'disabled':''}>${['none',...roles].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${r==='none'?'No access':ROLES[r].label}</option>`).join('')}</select></td><td style="white-space:nowrap"><button class="btn sm" data-saveuser="${u.id}">Save</button> <button class="btn sm" data-pwuser="${u.id}">Password</button>${u.id===ME.id?'':` <button class="btn sm danger" data-deluser="${u.id}" data-email="${esc(u.email)}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div>`;
 }
 async function saveUser(id){
   const nm=$('#un-'+id).value.trim(),rl=$('#ur-'+id).value;
