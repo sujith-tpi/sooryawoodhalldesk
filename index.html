@@ -442,9 +442,29 @@ const STAFF_SEED=[
  ['Kunjumon T','Security','Night 6 PM – 6 AM','Main gate','98460 00109','Starts 6 PM'],
  ['Reji Thomas','Plumber','On call','—','98460 00110','On leave']
 ];
-const staffList=()=>S.staff||STAFF_SEED;
-const SHIFTS=['Morning 6 AM – 3 PM','Night 3 PM – 12 AM','General 8 AM – 8 PM','Day 6 AM – 6 PM'];
+const SHIFT_PRESETS={Morning:['06:00','15:00'],Night:['15:00','00:00'],General:['08:00','20:00'],Day:['06:00','18:00']};
+function seedStaffObjs(){return STAFF_SEED.map((r,i)=>{const k=r[2].split(' ')[0];const pr=SHIFT_PRESETS[k]||['08:00','18:00'];return{id:'s'+(i+1),name:r[0],job:r[1],shift:k,from:pr[0],to:pr[1],assign:r[3],phone:r[4]}})}
+function staffList(){
+  if(!Array.isArray(S.staff))S.staff=seedStaffObjs();
+  S.staff=S.staff.map((r,i)=>{if(!Array.isArray(r))return r;const k=String(r[2]||'').split(' ')[0];const pr=SHIFT_PRESETS[k]||['08:00','18:00'];return{id:'L'+i+'_'+Math.random().toString(36).slice(2,6),name:r[0],job:r[1],shift:k,from:pr[0],to:pr[1],assign:r[3],phone:r[4]}});
+  return S.staff;
+}
+const att=()=>S.attendance||(S.attendance=[]);
+const attOf=(sid,date)=>att().find(a=>a.id===date+'|'+sid);
+const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const hm12=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return((h%12)||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM')};
+const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const workMin=a=>a&&a.in&&a.out?((toMin(a.out)-toMin(a.in)+1440)%1440||1440):0;
+const hrsTxt=m=>m?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':'';
+const isLate=(a,st)=>!!(a&&a.status==='On duty'&&a.in&&st.from&&toMin(a.in)>toMin(st.from)+15&&toMin(a.in)<toMin(st.from)+720);
 const canStaff=()=>['master','admin'].includes(role);
+const canMark=()=>['master','admin','manager','supervisor'].includes(role);
+let staffDate=null,staffTab='day';
+function setAtt(sid,date,patch){
+  const st=staffList().find(x=>x.id===sid);let a=attOf(sid,date);
+  if(!a){a={id:date+'|'+sid,date,sid,name:st?st.name:'',status:'Off duty',in:'',out:''};att().push(a)}
+  Object.assign(a,patch);save();return a;
+}
 const ASSETS=[
  ['AC-SW-01','Daikin 11 TR ductable AC','AC','Soorya Woods','Working'],
  ['AC-TJ-03','Blue Star 5.5 TR split AC','AC','Tejash','Sent for repair'],
@@ -719,7 +739,7 @@ function renderDash(){
   const kpis=p.noMoney?`
     <div class="kpi"><div class="label">Events today</div><div class="v num">${todays.length}</div><div class="d">across ${hallsToday} halls</div></div>
     <div class="kpi"><div class="label">Next 7 days</div><div class="v num">${upcoming.filter(b=>b.date<=ymd(addDays(TODAY,7))).length}</div><div class="d">events to prepare</div></div>
-    <div class="kpi"><div class="label">Staff on duty</div><div class="v num">${staffList().filter(s=>s[5]==='On duty').length}</div><div class="d">of ${staffList().length} staff</div></div>
+    <div class="kpi"><div class="label">Staff on duty</div><div class="v num">${staffList().filter(s=>{const a=attOf(s.id,T);return a&&a.status==='On duty'}).length}</div><div class="d">of ${staffList().length} staff</div></div>
     <div class="kpi"><div class="label">Repairs open</div><div class="v num">${S.assets.filter(a=>/Faulty|repair/.test(a[4])).length}</div><div class="d">faulty or sent for repair</div></div>`
    :`
     <div class="kpi"><div class="label">Events today</div><div class="v num">${todays.length}</div><div class="d">across ${hallsToday} halls</div></div>
@@ -738,7 +758,7 @@ function renderDash(){
     ...S.assets.filter(a=>/Faulty|repair/.test(a[4])).map(a=>`<div class="row"><span class="pill st-cancelled">${esc(a[4])}</span><div class="grow"><div class="t" style="font-weight:600">${esc(a[1])}</div><div class="s">${esc(a[3])} · ${esc(a[0])}</div></div></div>`),
     ...lowStock.map(c=>`<div class="row"><span class="pill st-gold">Low stock</span><div class="grow"><div class="t" style="font-weight:600">${esc(c[0])}</div><div class="s num">${c[2]} ${c[4]} left · minimum ${c[3]}</div></div></div>`)
   ].join('');
-  const duty=staffList().filter(s=>s[5]==='On duty').slice(0,6).map(s=>`<div class="row"><div class="avatar" style="width:30px;height:30px;font-size:12px">${esc(s[0][0])}</div><div class="grow"><div class="t" style="font-weight:600">${esc(s[0])}</div><div class="s">${esc(s[1])} · ${esc(s[3])}</div></div><span class="s">${esc(s[2].split(' ')[0])}</span></div>`).join('');
+  const duty=staffList().filter(x=>{const a=attOf(x.id,T);return a&&a.status==='On duty'}).slice(0,6).map(x=>{const a=attOf(x.id,T);return`<div class="row"><div class="avatar" style="width:30px;height:30px;font-size:12px">${esc(x.name[0]||'?')}</div><div class="grow"><div class="t" style="font-weight:600">${esc(x.name)}</div><div class="s">${esc(x.job)} · ${esc(x.assign)}</div></div><span class="s">${a.in?'In '+hm12(a.in):esc(x.shift)}</span></div>`}).join('')||'<p class="muted">No one marked on duty yet.</p>';
   return`<div class="phead"><div><h1>${greet}, ${esc(p.user)}</h1><div class="sub">${TODAY.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div>
     <div class="acts">${p.book?`<button class="btn primary" data-book="||">+ New booking</button>`:''}<button class="btn" data-nav="calendar">Open calendar</button></div></div>
   <div class="kpis">${kpis}</div>
@@ -1061,37 +1081,72 @@ function renderPayments(){
 
 /* ================= STAFF ================= */
 function renderStaff(){
-  const todays=active().filter(b=>b.date===T);const list=staffList();const ed=canStaff();
-  return`<div class="phead"><div><h1>On-duty staff</h1><div class="sub">${TODAY.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}${typeof REAL!=='undefined'&&REAL?'':' · <span class="demo">Sample roster</span>'}</div></div>${ed?'<div class="actions"><button class="btn primary" data-act="staffadd">+ Add staff</button></div>':''}</div>
-  <div class="two"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Shift</th><th>Assigned to</th><th>Status</th>${ed?'<th></th>':''}</tr></thead><tbody>
-    ${list.map((s,i)=>`<tr><td><b>${esc(s[0])}</b><div class="muted num" style="font-size:12px">${esc(s[4])}</div></td><td>${esc(s[1])}</td><td>${esc(s[2])}</td><td>${esc(s[3])}</td><td><span class="pill ${s[5]==='On duty'?'st-paid':s[5]==='On leave'?'st-cancelled':'st-tentative'}">${esc(s[5])}</span></td>${ed?`<td><button class="btn sm" data-act="staffedit" data-i="${i}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="6" class="muted">No staff yet.${ed?' Tap + Add staff.':''}</td></tr>`}
-  </tbody></table></div>
+  if(!staffDate)staffDate=T;
+  const list=staffList();const ed=canStaff(),mk=canMark();const D=staffDate;
+  const todays=active().filter(b=>b.date===T);
+  const real=typeof REAL!=='undefined'&&REAL;
+  const head=`<div class="phead"><div><h1>On-duty staff</h1><div class="sub">${new Date(D+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}${real?'':' · <span class="demo">Sample roster</span>'}</div></div>${ed?'<div class="actions"><button class="btn primary" data-act="staffadd">+ Add staff</button></div>':''}</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <button class="btn sm ${staffTab==='day'?'primary':''}" data-act="sttab" data-t="day">Day</button><button class="btn sm ${staffTab==='month'?'primary':''}" data-act="sttab" data-t="month">Month summary</button>
+    <input type="date" id="st-date" value="${D}" max="${T}" style="width:auto" aria-label="Date">${D!==T?'<button class="btn sm" data-act="sttoday">Today</button>':''}</div>`;
+  if(staffTab==='month'){
+    const m=D.slice(0,7);const rows=list.map(st=>{const rs=att().filter(a=>a.sid===st.id&&a.date.startsWith(m));
+      return{st,p:rs.filter(a=>a.status==='On duty').length,l:rs.filter(a=>a.status==='On leave').length,late:rs.filter(a=>isLate(a,st)).length,min:rs.reduce((x,a)=>x+workMin(a),0)}});
+    return head+`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Present</th><th>Leave</th><th>Late</th><th>Hours</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.st.name)}</b><div class="muted" style="font-size:12px">${esc(r.st.job)}</div></td><td class="num">${r.p}</td><td class="num">${r.l}</td><td class="num">${r.late}</td><td class="num">${hrsTxt(r.min)||'–'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No staff yet.</td></tr>'}</tbody></table></div>
+    <p class="note" style="margin:12px 0 0">${m} · counts days marked On duty. Late means in-time more than 15 minutes after shift start.${real?' Online records are kept for about the last 60 days.':''}</p>`;
+  }
+  const rowHtml=list.map(st=>{const a=attOf(st.id,D);const stt=a?a.status:'Not marked';
+    const pill=`<span class="pill ${stt==='On duty'?'st-paid':stt==='On leave'?'st-cancelled':'st-tentative'}">${stt}</span>${isLate(a,st)?' <span class="pill st-cancelled">Late</span>':''}`;
+    const times=a&&(a.in||a.out)?`In ${a.in?hm12(a.in):'–'} · Out ${a.out?hm12(a.out):'–'}${workMin(a)?' · '+hrsTxt(workMin(a)):''}`:'';
+    let btn='';
+    if(mk){
+      const on=a&&a.status==='On duty';
+      if(!on)btn+=`<button class="btn sm primary" data-act="stin" data-sid="${st.id}">On duty</button><button class="btn sm" data-act="stoff" data-sid="${st.id}">Off duty</button><button class="btn sm" data-act="stleave" data-sid="${st.id}">Leave</button>`;
+      else if(!a.out)btn+=`<button class="btn sm primary" data-act="stout" data-sid="${st.id}">Out now</button><button class="btn sm" data-act="stoff" data-sid="${st.id}">Off duty</button>`;
+      btn+=`<button class="btn sm" data-act="sttime" data-sid="${st.id}">Times</button>`;
+    }
+    if(ed)btn+=`<button class="btn sm" data-act="staffedit" data-sid="${st.id}">Edit</button>`;
+    return`<div class="card" style="padding:12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(st.name)}</b> <span class="muted">· ${esc(st.job)}</span><div class="muted" style="font-size:12px">${esc(st.shift)} ${hm12(st.from)} – ${hm12(st.to)} · ${esc(st.assign)}${st.phone?' · '+esc(st.phone):''}</div></div><div>${pill}</div></div>${times?`<div class="s" style="margin-top:6px">${times}</div>`:''}${btn?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${btn}</div>`:''}</div>`}).join('')||`<p class="muted">No staff yet.${ed?' Tap + Add staff.':''}</p>`;
+  return head+`<div class="two"><div>${rowHtml}</div>
   <div class="card"><h2>Today's events to cover</h2><div class="list">${todays.map(b=>`<button class="row linkrow" data-open="${b.id}"><div class="grow"><div class="t">${esc(hallNames(b))} · ${SLOTS[b.slot].name}</div><div class="s">${esc(b.customer.name)} · ${esc(b.event)} · ${b.guests} guests</div></div></button>`).join('')||'<p class="muted">No events today.</p>'}</div>
-  <p class="note" style="margin:12px 0 0">Next phase: assign staff to each booking, mark attendance and send the duty list on WhatsApp each morning.</p></div></div>`;
+  <p class="note" style="margin:12px 0 0">${mk?'Tap On duty when someone arrives and Out now when they leave. Use Times to correct a time or to mark an earlier day.':'Only Master, Admin, Manager and Service Supervisor can mark attendance.'}</p></div></div>`;
 }
-function staffForm(i){
-  const list=staffList();const s=i>=0?list[i]:['','','Morning 6 AM – 3 PM','All halls','','On duty'];
-  const shifts=SHIFTS.includes(s[2])?SHIFTS:[s[2],...SHIFTS];
-  openModal(`<form id="stForm" novalidate style="padding:20px"><h2 style="margin:0 0 12px">${i>=0?'Edit staff':'Add staff'}</h2>
+function stDone(msg){closeModal();go('staff');if(msg)toast(msg)}
+function markIn(sid){if(staffDate===T)setAtt(sid,T,{status:'On duty',in:nowHM(),out:''}),stDone('Marked on duty');else timeForm(sid)}
+function markOut(sid){const a=attOf(sid,staffDate);if(staffDate===T){setAtt(sid,T,{out:nowHM()});stDone('Out time saved')}else timeForm(sid)}
+function timeForm(sid){
+  const st=staffList().find(x=>x.id===sid);const a=attOf(sid,staffDate)||{status:'On duty',in:st.from,out:''};
+  openModal(`<form id="tmForm" novalidate style="padding:20px"><h2 style="margin:0 0 4px">${esc(st.name)}</h2><p class="muted" style="margin:0 0 12px">${staffDate}</p>
+   <div class="grid3"><label class="field"><span>Status</span><select id="tm-st">${['On duty','Off duty','On leave'].map(x=>`<option ${x===a.status?'selected':''}>${x}</option>`).join('')}</select></label>
+   <label class="field"><span>In time</span><input type="time" id="tm-in" value="${a.in||''}"></label>
+   <label class="field"><span>Out time</span><input type="time" id="tm-out" value="${a.out||''}"></label></div>
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`);
+  $('#tmForm').addEventListener('submit',e=>{e.preventDefault();const stt=$('#tm-st').value;
+    setAtt(sid,staffDate,{status:stt,in:stt==='On duty'?$('#tm-in').value:'',out:stt==='On duty'?$('#tm-out').value:''});stDone('Saved')});
+}
+function staffForm(sid){
+  const list=staffList();const st=sid?list.find(x=>x.id===sid):{name:'',job:'',shift:'Morning',from:'06:00',to:'15:00',assign:'All halls',phone:''};
+  openModal(`<form id="stForm" novalidate style="padding:20px"><h2 style="margin:0 0 12px">${sid?'Edit staff':'Add staff'}</h2>
    <div class="grid2">
-    <label class="field"><span>Name</span><input type="text" id="st-name" value="${esc(s[0])}"></label>
-    <label class="field"><span>Job (Electrician, Security …)</span><input type="text" id="st-job" value="${esc(s[1])}"></label>
-    <label class="field"><span>Shift</span><select id="st-shift">${shifts.map(x=>`<option ${x===s[2]?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
-    <label class="field"><span>Status today</span><select id="st-status">${['On duty','Off duty','On leave'].map(x=>`<option ${x===s[5]?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label class="field"><span>Assigned to (halls / place)</span><input type="text" id="st-assign" value="${esc(s[3])}"></label>
-    <label class="field"><span>Phone</span><input type="tel" id="st-phone" value="${esc(s[4])}"></label>
+    <label class="field"><span>Name</span><input type="text" id="st-name" value="${esc(st.name)}"></label>
+    <label class="field"><span>Job (Electrician, Security …)</span><input type="text" id="st-job" value="${esc(st.job)}"></label>
+    <label class="field"><span>Shift name</span><input type="text" id="st-shift" list="shiftNames" value="${esc(st.shift)}"><datalist id="shiftNames">${Object.keys(SHIFT_PRESETS).map(k=>`<option value="${k}">`).join('')}</datalist></label>
+    <label class="field"><span>Assigned to (halls / place)</span><input type="text" id="st-assign" value="${esc(st.assign)}"></label>
+    <label class="field"><span>Shift starts</span><input type="time" id="st-from" value="${st.from}"></label>
+    <label class="field"><span>Shift ends</span><input type="time" id="st-to" value="${st.to}"></label>
+    <label class="field"><span>Phone</span><input type="tel" id="st-phone" value="${esc(st.phone)}"></label>
    </div><div id="st-err"></div>
-   <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap"><div>${i>=0?`<button type="button" class="btn danger" data-act="staffdel" data-i="${i}">Delete</button>`:''}</div><div style="display:flex;gap:8px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></form>`);
+   <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap"><div>${sid?`<button type="button" class="btn danger" data-act="staffdel" data-sid="${sid}">Delete</button>`:''}</div><div style="display:flex;gap:8px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></form>`);
+  $('#st-shift').addEventListener('input',e=>{const p=SHIFT_PRESETS[e.target.value];if(p){$('#st-from').value=p[0];$('#st-to').value=p[1]}});
   $('#stForm').addEventListener('submit',e=>{e.preventDefault();
     const n=$('#st-name').value.trim();if(!n){$('#st-err').innerHTML='<div class="warn st-cancelled">Enter the name.</div>';return}
-    const row=[n,$('#st-job').value.trim(),$('#st-shift').value,$('#st-assign').value.trim()||'All halls',$('#st-phone').value.trim(),$('#st-status').value];
-    if(!S.staff)S.staff=clone(STAFF_SEED);
-    if(i>=0)S.staff[i]=row;else S.staff.push(row);
-    save();closeModal();go('staff');toast('Saved')});
+    const o={name:n,job:$('#st-job').value.trim(),shift:$('#st-shift').value.trim()||'General',from:$('#st-from').value||'08:00',to:$('#st-to').value||'18:00',assign:$('#st-assign').value.trim()||'All halls',phone:$('#st-phone').value.trim()};
+    if(sid)Object.assign(st,o);else list.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),...o});
+    save();stDone('Saved')});
 }
-function staffDelete(i){
-  const list=staffList();if(!confirm('Delete '+list[i][0]+' from the roster?'))return;
-  if(!S.staff)S.staff=clone(STAFF_SEED);S.staff.splice(i,1);save();closeModal();go('staff');toast('Deleted');
+function staffDelete(sid){
+  const list=staffList();const st=list.find(x=>x.id===sid);if(!st||!confirm('Delete '+st.name+' from the roster?'))return;
+  S.staff=list.filter(x=>x.id!==sid);save();stDone('Deleted');
 }
 
 /* ================= STOCK & APPROVALS ================= */
@@ -1137,7 +1192,7 @@ function myActionRows(){
 
 /* ----- seed ----- */
 function seedStock(s){
-  s.limits={t1:10000,t2:100000};s.staff=clone(STAFF_SEED);
+  s.limits={t1:10000,t2:100000};s.staff=seedStaffObjs();s.attendance=seedStaffObjs().map((x,i)=>({id:T+'|'+x.id,date:T,sid:x.id,name:x.name,status:i<6?'On duty':'Not marked',in:i<6?x.from:'',out:''})).filter(a=>a.status==='On duty');
   s.assets=clone(ASSETS);s.consum=clone(CONSUM);
   s.register=REGISTER.map(r=>({id:rid(),date:ymd(addDays(TODAY,r[0])),type:r[1],items:r[2],party:r[3],ref:r[4],value:r[5]}));
   s.seq.pr=0;s.seq.wo=0;s.seq.asset=20;s.requests=[];
@@ -1393,7 +1448,7 @@ function issueForm(){
   <form id="isForm" novalidate><div class="mbody">
     <div class="grid2"><label class="field"><span>Item</span><select id="is-item">${S.consum.map((c,i)=>`<option value="${i}">${esc(c[0])} · ${c[2]} ${esc(c[4])} in stock</option>`).join('')}</select></label>
     <label class="field"><span>Quantity *</span><input type="number" min="1" id="is-qty"></label>
-    <label class="field"><span>Issued to</span><select id="is-to">${staffList().map(s=>`<option>${esc(s[0])} (${esc(s[1])})</option>`).join('')}</select></label>
+    <label class="field"><span>Issued to</span><select id="is-to">${staffList().map(s=>`<option>${esc(s.name)} (${esc(s.job)})</option>`).join('')}</select></label>
     <label class="field"><span>For location</span><select id="is-loc">${HALLS.map(h=>`<option>${esc(h.name)}</option>`).join('')}<option>Whole compound</option></select></label>
     <label class="field"><span>Purpose</span><input type="text" id="is-pur" placeholder="e.g. Stage lighting for reception"></label>
     <label class="field"><span>Approved by</span><select id="is-apr"><option>Service Supervisor</option><option>Purchase Manager</option><option>Director</option></select></label></div>
@@ -1598,9 +1653,16 @@ document.addEventListener('click',e=>{
   else if(a==='mtoday'){calMonth=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);go('calendar')}
   else if(a==='rprev'){repMonth=new Date(repMonth.getFullYear(),repMonth.getMonth()-1,1);go('reports')}
   else if(a==='rnext'){repMonth=new Date(repMonth.getFullYear(),repMonth.getMonth()+1,1);go('reports')}
-  else if(a==='staffadd'&&canStaff())staffForm(-1);
-  else if(a==='staffedit'&&canStaff())staffForm(+t.dataset.i);
-  else if(a==='staffdel'&&canStaff())staffDelete(+t.dataset.i);
+  else if(a==='staffadd'&&canStaff())staffForm(null);
+  else if(a==='staffedit'&&canStaff())staffForm(t.dataset.sid);
+  else if(a==='staffdel'&&canStaff())staffDelete(t.dataset.sid);
+  else if(a==='stin'&&canMark())markIn(t.dataset.sid);
+  else if(a==='stout'&&canMark())markOut(t.dataset.sid);
+  else if(a==='stoff'&&canMark()){setAtt(t.dataset.sid,staffDate||T,{status:'Off duty',in:'',out:''});stDone()}
+  else if(a==='stleave'&&canMark()){setAtt(t.dataset.sid,staffDate||T,{status:'On leave',in:'',out:''});stDone()}
+  else if(a==='sttime'&&canMark())timeForm(t.dataset.sid);
+  else if(a==='sttab'){staffTab=t.dataset.t;go('staff')}
+  else if(a==='sttoday'){staffDate=T;go('staff')}
   else if(a==='addpay')payPanel(t.dataset.id);
   else if(a==='cancelbk')cancelPanel(t.dataset.id);
   else if(a==='wa')waPanel(t.dataset.id);
@@ -1609,6 +1671,7 @@ document.addEventListener('click',e=>{
   else if(a==='copywa'){const txt=$('#waMsg').textContent;try{navigator.clipboard.writeText(txt).then(()=>toast('Message copied'),()=>selectMsg())}catch(err){selectMsg()}}
 });
 function selectMsg(){const r=document.createRange();r.selectNodeContents($('#waMsg'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Message selected – copy it')}
+document.addEventListener('change',e=>{if(e.target.id==='st-date'){staffDate=e.target.value||T;go('staff')}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 document.addEventListener('submit',e=>{
@@ -1634,10 +1697,11 @@ const COLL={
   gatepasses:{key:x=>x.no},
   assets:{key:x=>x[0]},
   consum:{key:x=>x[0]},
-  register:{key:x=>x.id}
+  register:{key:x=>x.id},
+  attendance:{key:x=>x.id}
 };
 const SKEYS=['prices','co','limits','modules','lic','hallCfg','staff'];
-function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[]}}
+function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[]}}
 function snapOf(st){
   const o={};
   for(const [c,d] of Object.entries(COLL)){const m={};(st[c]||[]).forEach(x=>{m[d.key(x)]=JSON.stringify(x)});o[c]=m}
@@ -1651,7 +1715,9 @@ function recomputeSeq(){
 async function fetchAll(table,cols){
   let out=[],from=0;
   for(;;){
-    const {data,error}=await sb.from(table).select(cols||'*').order(table==='settings'?'key':'id').range(from,from+999);
+    let q=sb.from(table).select(cols||'*');
+    if(table==='attendance'){const d=new Date();d.setDate(d.getDate()-62);q=q.gte('id',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}
+    const {data,error}=await q.order(table==='settings'?'key':'id').range(from,from+999);
     if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000;
   }
   return out;
