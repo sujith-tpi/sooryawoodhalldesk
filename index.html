@@ -334,6 +334,7 @@ table.mg{border-collapse:separate;border-spacing:0;width:100%;min-width:calc(56p
 .chainrow:first-child{border-top:0}
 input[type=file]{width:100%;padding:7px;border:1px dashed var(--line);border-radius:8px;background:var(--surface)}
 .roles{grid-template-columns:1fr 1fr}
+@media print{#login,header,.topbar,nav,#nav,.tabs,.btn,button,#toast,.acts{display:none!important}body{background:#fff}.stack{display:block}}
 </style>
 
 </head>
@@ -740,7 +741,7 @@ function renderDash(){
     <div class="kpi"><div class="label">Events today</div><div class="v num">${todays.length}</div><div class="d">across ${hallsToday} halls</div></div>
     <div class="kpi"><div class="label">Next 7 days</div><div class="v num">${upcoming.filter(b=>b.date<=ymd(addDays(TODAY,7))).length}</div><div class="d">events to prepare</div></div>
     <div class="kpi"><div class="label">Staff on duty</div><div class="v num">${staffList().filter(s=>{const a=attOf(s.id,T);return a&&a.status==='On duty'}).length}</div><div class="d">of ${staffList().length} staff</div></div>
-    <div class="kpi"><div class="label">Repairs open</div><div class="v num">${S.assets.filter(a=>/Faulty|repair/.test(a[4])).length}</div><div class="d">faulty or sent for repair</div></div>`
+    <div class="kpi"><div class="label">Repairs open</div><div class="v num">${eqLines().reduce((n,l)=>n+eqBad(l),0)}</div><div class="d">items not working or in repair</div></div>`
    :`
     <div class="kpi"><div class="label">Events today</div><div class="v num">${todays.length}</div><div class="d">across ${hallsToday} halls</div></div>
     <div class="kpi"><div class="label">Bookings this month</div><div class="v num">${inr(monthRev)}</div><div class="d">${month.length} bookings · ${occ}% of slots filled</div></div>
@@ -755,7 +756,7 @@ function renderDash(){
   const alerts=[
     ...myActionRows(),
     ...(p.noMoney?[]:tentative.slice(0,3).map(b=>`<div class="row"><span class="pill st-tentative">Tentative</span><div class="grow"><div class="t" style="font-weight:600">${esc(b.customer.name)} has not paid an advance</div><div class="s">${esc(hallNames(b))} · ${nice(b.date)}</div></div><button class="btn sm" data-open="${b.id}">Open</button></div>`)),
-    ...S.assets.filter(a=>/Faulty|repair/.test(a[4])).map(a=>`<div class="row"><span class="pill st-cancelled">${esc(a[4])}</span><div class="grow"><div class="t" style="font-weight:600">${esc(a[1])}</div><div class="s">${esc(a[3])} · ${esc(a[0])}</div></div></div>`),
+    ...eqLines().filter(l=>eqBad(l)>0).slice(0,6).map(l=>`<div class="row"><span class="pill st-cancelled">${l.notWorking+l.nonrep?l.notWorking+l.nonrep+' not working':l.repair+' in repair'}</span><div class="grow"><div class="t" style="font-weight:600">${esc(eqTitle(l))}</div><div class="s">${esc(placeName(l.loc))} · ${esc(l.cat)}</div></div></div>`),
     ...lowStock.map(c=>`<div class="row"><span class="pill st-gold">Low stock</span><div class="grow"><div class="t" style="font-weight:600">${esc(c[0])}</div><div class="s num">${c[2]} ${c[4]} left · minimum ${c[3]}</div></div></div>`)
   ].join('');
   const duty=staffList().filter(x=>{const a=attOf(x.id,T);return a&&a.status==='On duty'}).slice(0,6).map(x=>{const a=attOf(x.id,T);return`<div class="row"><div class="avatar" style="width:30px;height:30px;font-size:12px">${esc(x.name[0]||'?')}</div><div class="grow"><div class="t" style="font-weight:600">${esc(x.name)}</div><div class="s">${esc(x.job)} · ${esc(x.assign)}</div></div><span class="s">${a.in?'In '+hm12(a.in):esc(x.shift)}</span></div>`}).join('')||'<p class="muted">No one marked on duty yet.</p>';
@@ -1149,6 +1150,216 @@ function staffDelete(sid){
   S.staff=list.filter(x=>x.id!==sid);save();stDone('Deleted');
 }
 
+/* ================= EQUIPMENT LIST (counts by place) ================= */
+const EQ_DEFAULT_CATS=[
+ {name:'AC',itemLabel:'Type',itemOpts:['Split','Window','Cassette','Ductable'],specLabel:'Size',specOpts:['1 ton','1.5 ton','2 ton','3 ton']},
+ {name:'Lighting',itemLabel:'Type',itemOpts:['LED par','Flood light','Tube light','Chandelier'],specLabel:'Watt',specOpts:[]},
+ {name:'Sound',itemLabel:'Item',itemOpts:['Speaker','Amplifier','Mixer','Microphone'],specLabel:'Model / power',specOpts:[]},
+ {name:'CCTV',itemLabel:'Item',itemOpts:['Camera','NVR','DVR','Monitor'],specLabel:'Spec (MP / channels)',specOpts:[]},
+ {name:'Fans',itemLabel:'Type',itemOpts:['Ceiling','Wall','Exhaust','Pedestal'],specLabel:'Size (mm)',specOpts:[]},
+ {name:'Generator',itemLabel:'Item',itemOpts:['Generator','Alternator'],specLabel:'Capacity (kVA)',specOpts:[]},
+ {name:'Other',itemLabel:'Item',itemOpts:[],specLabel:'Spec',specOpts:[]}];
+const eqCats=()=>Array.isArray(S.eqCats)&&S.eqCats.length?S.eqCats:EQ_DEFAULT_CATS;
+const eqCatOf=n=>eqCats().find(c=>c.name===n)||eqCats().find(c=>c.name==='Other')||eqCats()[0];
+const eqCatFor=n=>eqCats().some(c=>c.name===n)?n:'Other';
+const eqExtra=()=>Array.isArray(S.eqExtra)?S.eqExtra:['Main Office','Power House'];
+const eqPlaces=()=>[...HALLS.map(h=>({v:h.id,n:h.name})),...eqExtra().map(x=>({v:x,n:x}))];
+const placeName=v=>{const h=HALLS.find(x=>x.id===v);return h?h.name:v};
+const eqLines=()=>S.equip||(S.equip=[]);
+const eqNum=v=>Math.max(0,Math.floor(+v||0));
+const eqTotal=l=>l.working+l.notWorking+l.repair+l.nonrep;
+const eqBad=l=>l.notWorking+l.repair+l.nonrep;
+const eqTitle=l=>[l.brand,l.spec,l.item].filter(Boolean).join(' ')||l.cat;
+const canEquip=()=>['master','admin','manager','supervisor'].includes(role);
+const canEqAdmin=()=>['master','admin'].includes(role);
+const eqNewId=()=>'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const mkEq=o=>({id:eqNewId(),cat:'Other',item:'',brand:'',spec:'',loc:'',working:0,notWorking:0,repair:0,nonrep:0,scrapped:0,year:'',warranty:'',notes:'',out:[],...o});
+let eqView='list',eqFCat='',eqFLoc='';
+function eqSeed(){
+  const L=(cat,item,brand,spec,loc,w,nw,r,year,warr)=>mkEq({id:'q'+Math.random().toString(36).slice(2,9),cat,item,brand,spec,loc,working:w,notWorking:nw,repair:r,year,warranty:warr});
+  const o=[
+    L('AC','Ductable','Daikin','11 TR','uma',2,0,0,'2021',ymd(addDays(TODAY,400))),
+    L('AC','Split','Blue Star','5.5 TR','thejas',1,0,1,'2019',ymd(addDays(TODAY,-40))),
+    L('AC','Split','LG','1.5 ton','Main Office',3,1,0,'2022',ymd(addDays(TODAY,30))),
+    L('AC','Cassette','Voltas','2 ton','nerel',4,0,0,'2023',ymd(addDays(TODAY,520))),
+    L('AC','Split','Daikin','2 ton','dining',2,1,0,'2023',ymd(addDays(TODAY,520))),
+    L('AC','Split','Carrier','3 ton','vista',3,0,0,'2024',ymd(addDays(TODAY,700))),
+    L('Lighting','LED par','Philips','54×3 W','akash',10,2,0,'2022',''),
+    L('Lighting','Flood light','Havells','200 W','uma',6,0,0,'2021',''),
+    L('Sound','Amplifier','Ahuja','2000 W','dining',1,0,0,'2020',''),
+    L('Sound','Speaker','JBL','500 W','nerel',4,0,0,'2022',ymd(addDays(TODAY,200))),
+    L('CCTV','Camera','Hikvision','4 MP dome','uma',8,1,0,'2022',ymd(addDays(TODAY,90))),
+    L('CCTV','NVR','Hikvision','32 channel','Main Office',1,0,0,'2022',ymd(addDays(TODAY,90))),
+    L('Fans','Ceiling','Crompton','1200 mm','thejas',12,2,0,'2020',''),
+    L('Generator','Generator','Kirloskar','125 kVA','Power House',1,0,0,'2018',ymd(addDays(TODAY,15)))];
+  o[1].out=[{gp:'',qty:1,vendor:'Cool Care Services',date:T}];
+  return o;
+}
+function eqSummary(lines){const t={total:0,working:0,bad:0,repair:0};lines.forEach(l=>{t.total+=eqTotal(l);t.working+=l.working;t.bad+=l.notWorking+l.nonrep;t.repair+=l.repair});return t}
+function warrPill(l){
+  if(!l.warranty)return'<span class="muted">–</span>';
+  const d=l.warranty;const left=Math.round((new Date(d+'T00:00:00')-TODAY)/86400000);
+  const txt=nice(d,{day:'numeric',month:'short',year:'numeric'});
+  return left<0?`<span class="pill st-cancelled">Expired</span><div class="muted" style="font-size:12px">${txt}</div>`:left<=60?`<span class="pill st-gold">Ends soon</span><div class="muted" style="font-size:12px">${txt}</div>`:`<span class="muted">${txt}</span>`;
+}
+function eqFiltered(){return eqLines().filter(l=>(!eqFCat||l.cat===eqFCat)&&(!eqFLoc||l.loc===eqFLoc)).sort((a,b)=>a.cat.localeCompare(b.cat)||placeName(a.loc).localeCompare(placeName(b.loc))||eqTitle(a).localeCompare(eqTitle(b)))}
+const cnt3=l=>`<td class="r">${l.working}</td><td class="r" style="${l.notWorking+l.nonrep?'color:var(--cancel);font-weight:700':''}">${l.notWorking+l.nonrep}</td><td class="r">${l.repair}</td>`;
+function renderEquip(){
+  const all=eqLines();const sm=eqSummary(all);const ed=canEquip();
+  const views=[['list','All items'],['place','By place'],['cat','By category'],['matrix','Summary table'],['bad','Not working'],['warr','Warranty']];
+  let body='';
+  if(eqView==='list'){
+    const rows=eqFiltered();
+    body=`<div class="grid2" style="margin-bottom:10px"><label class="field"><span>Category</span><select id="eq-fc"><option value="">All</option>${eqCats().map(c=>`<option ${eqFCat===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="field"><span>Place</span><select id="eq-fl"><option value="">All</option>${eqPlaces().map(p=>`<option value="${esc(p.v)}" ${eqFLoc===p.v?'selected':''}>${esc(p.n)}</option>`).join('')}</select></label></div>
+    <div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Item</th><th>Place</th><th class="r">Working</th><th class="r">Not working</th><th class="r">In repair</th></tr></thead><tbody>
+    ${rows.map(l=>`<tr class="click" data-eq="open" data-id="${l.id}"><td style="min-width:170px"><b>${esc(eqTitle(l))}</b><div class="muted" style="font-size:12px">${esc(l.cat)}${l.year?' · '+esc(l.year):''}</div></td><td>${esc(placeName(l.loc))}</td>${cnt3(l)}</tr>`).join('')||'<tr><td colspan="5" class="muted">No equipment yet.'+(ed?' Tap + Add equipment.':'')+'</td></tr>'}
+    </tbody></table></div>`;
+  }else if(eqView==='place'){
+    const groups=eqPlaces().map(p=>({p,ls:all.filter(l=>l.loc===p.v)})).concat([{p:{v:'',n:'Other places'},ls:all.filter(l=>!eqPlaces().some(p=>p.v===l.loc))}]).filter(g=>g.ls.length);
+    body=groups.map(g=>{const s=eqSummary(g.ls);return`<div class="card"><h2>${esc(g.p.n)} <span class="muted" style="font-size:13px;font-weight:400">· ${s.total} items · ${s.working} working${s.bad+s.repair?` · <b style="color:var(--cancel)">${s.bad+s.repair} need attention</b>`:''}</span></h2>
+      <div class="tbl-wrap" style="border:0"><table class="tbl num"><thead><tr><th>Item</th><th class="r">Working</th><th class="r">Not working</th><th class="r">In repair</th></tr></thead><tbody>${g.ls.sort((a,b)=>a.cat.localeCompare(b.cat)).map(l=>`<tr class="click" data-eq="open" data-id="${l.id}"><td><b>${esc(eqTitle(l))}</b><div class="muted" style="font-size:12px">${esc(l.cat)}</div></td>${cnt3(l)}</tr>`).join('')}</tbody></table></div></div>`}).join('')||'<p class="muted">No equipment yet.</p>';
+  }else if(eqView==='cat'){
+    body=eqCats().map(c=>({c,ls:all.filter(l=>l.cat===c.name)})).filter(g=>g.ls.length).map(g=>{const s=eqSummary(g.ls);return`<div class="card"><h2>${esc(g.c.name)} <span class="muted" style="font-size:13px;font-weight:400">· ${s.total} total · ${s.working} working${s.bad+s.repair?` · <b style="color:var(--cancel)">${s.bad+s.repair} need attention</b>`:''}</span></h2>
+      <div class="tbl-wrap" style="border:0"><table class="tbl num"><thead><tr><th>Item</th><th>Place</th><th class="r">Working</th><th class="r">Not working</th><th class="r">In repair</th></tr></thead><tbody>${g.ls.sort((a,b)=>placeName(a.loc).localeCompare(placeName(b.loc))).map(l=>`<tr class="click" data-eq="open" data-id="${l.id}"><td><b>${esc(eqTitle(l))}</b></td><td>${esc(placeName(l.loc))}</td>${cnt3(l)}</tr>`).join('')}</tbody></table></div></div>`}).join('')||'<p class="muted">No equipment yet.</p>';
+  }else if(eqView==='matrix'){
+    const places=eqPlaces().filter(p=>all.some(l=>l.loc===p.v));const cats=eqCats().filter(c=>all.some(l=>l.cat===c.name));
+    const cell=(ls)=>{if(!ls.length)return'<td class="r muted">–</td>';const s=eqSummary(ls);return`<td class="r">${s.working}/${s.total}${s.bad+s.repair?` <b style="color:var(--cancel)">(${s.bad+s.repair}!)</b>`:''}</td>`};
+    body=`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Category</th>${places.map(p=>`<th class="r">${esc(p.n)}</th>`).join('')}<th class="r">All places</th></tr></thead><tbody>
+    ${cats.map(c=>`<tr><td><b>${esc(c.name)}</b></td>${places.map(p=>cell(all.filter(l=>l.cat===c.name&&l.loc===p.v))).join('')}${cell(all.filter(l=>l.cat===c.name))}</tr>`).join('')}
+    <tr><td><b>All items</b></td>${places.map(p=>cell(all.filter(l=>l.loc===p.v))).join('')}${cell(all)}</tr></tbody></table></div>
+    <p class="note" style="margin:0">Each cell shows working / total. A red number in brackets is how many need attention (not working or in repair).</p>`;
+  }else if(eqView==='bad'){
+    const rows=all.filter(l=>eqBad(l)>0).sort((a,b)=>placeName(a.loc).localeCompare(placeName(b.loc)));
+    body=`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Item</th><th>Place</th><th class="r">Not working</th><th class="r">In repair</th><th class="r">Non-repairable</th></tr></thead><tbody>${rows.map(l=>`<tr class="click" data-eq="open" data-id="${l.id}"><td><b>${esc(eqTitle(l))}</b><div class="muted" style="font-size:12px">${esc(l.cat)}</div></td><td>${esc(placeName(l.loc))}</td><td class="r">${l.notWorking}</td><td class="r">${l.repair}</td><td class="r">${l.nonrep}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Everything is working.</td></tr>'}</tbody></table></div>`;
+  }else{
+    const rows=all.filter(l=>l.warranty).sort((a,b)=>a.warranty.localeCompare(b.warranty));
+    body=`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Item</th><th>Place</th><th class="r">Qty</th><th>Warranty / AMC end</th></tr></thead><tbody>${rows.map(l=>`<tr class="click" data-eq="open" data-id="${l.id}"><td><b>${esc(eqTitle(l))}</b><div class="muted" style="font-size:12px">${esc(l.cat)}${l.year?' · installed '+esc(l.year):''}</div></td><td>${esc(placeName(l.loc))}</td><td class="r">${eqTotal(l)}</td><td>${warrPill(l)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No warranty dates entered.</td></tr>'}</tbody></table></div>`;
+  }
+  return`<div class="kpis">
+    <div class="kpi"><div class="label">Total items</div><div class="v num">${sm.total}</div><div class="d">${all.length} lines</div></div>
+    <div class="kpi"><div class="label">Working</div><div class="v num">${sm.working}</div><div class="d">in use</div></div>
+    <div class="kpi"><div class="label">Not working</div><div class="v num" style="color:${sm.bad?'var(--cancel)':'inherit'}">${sm.bad}</div><div class="d">need repair or scrap</div></div>
+    <div class="kpi"><div class="label">In repair</div><div class="v num">${sm.repair}</div><div class="d">out on gate pass</div></div></div>
+  <div class="tabs">${views.map(([k,l])=>`<button class="${eqView===k?'on':''}" data-eq="view" data-v="${k}">${l}</button>`).join('')}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" data-eq="csv">Download Excel (CSV)</button><button class="btn sm" data-eq="print">Print / PDF</button>${canEqAdmin()?'<button class="btn sm" data-eq="lists">Manage categories and places</button>':''}</div>
+  <div class="stack">${body}</div>`;
+}
+function eqDownloadCsv(){
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const head=['Category','Item','Brand','Spec','Place','Working','Not working','In repair','Non-repairable','Total','Installed','Warranty end','Notes'];
+  const rows=eqFiltered().map(l=>[l.cat,l.item,l.brand,l.spec,placeName(l.loc),l.working,l.notWorking,l.repair,l.nonrep,eqTotal(l),l.year,l.warranty,l.notes]);
+  const txt='﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));a.download='equipment-'+T+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+  toast('Downloaded equipment-'+T+'.csv');
+}
+function eqOpen(id){
+  const l=eqLines().find(x=>x.id===id);if(!l)return;const ed=canEquip();
+  const batches=(l.out||[]).map((b,i)=>`<div class="row"><div class="grow"><div class="t" style="font-weight:600">${b.qty} at ${esc(b.vendor||'repair')}</div><div class="s">${b.gp?'Gate pass '+esc(b.gp)+' · ':''}sent ${nice(b.date,{day:'numeric',month:'short'})}</div></div>${ed?`<button class="btn sm primary" data-eq="result" data-id="${l.id}" data-i="${i}">Repair result</button>`:''}</div>`).join('');
+  const btn=(a,t,c)=>`<button class="btn sm ${c||''}" data-eq="${a}" data-id="${l.id}">${t}</button>`;
+  openModal(`<div class="mhead"><h2>${esc(eqTitle(l))}</h2><button class="x" data-act="close" aria-label="Close">×</button></div><div class="mbody">
+   <div class="note" style="color:var(--ink)">${esc(l.cat)} · ${esc(placeName(l.loc))}${l.year?' · installed '+esc(l.year):''}</div>
+   <div class="kpis" style="margin:12px 0"><div class="kpi"><div class="label">Working</div><div class="v num">${l.working}</div></div><div class="kpi"><div class="label">Not working</div><div class="v num" style="color:${l.notWorking?'var(--cancel)':'inherit'}">${l.notWorking}</div></div><div class="kpi"><div class="label">In repair</div><div class="v num">${l.repair}</div></div><div class="kpi"><div class="label">Non-repairable</div><div class="v num">${l.nonrep}</div></div></div>
+   ${l.warranty?`<p style="margin:0 0 8px"><b>Warranty / AMC end:</b> ${nice(l.warranty,{day:'numeric',month:'short',year:'numeric'})}</p>`:''}
+   ${l.notes?`<p style="margin:0 0 8px"><b>Notes:</b> ${esc(l.notes)}</p>`:''}
+   ${l.scrapped?`<p class="muted" style="margin:0 0 8px">${l.scrapped} written off as scrap earlier.</p>`:''}
+   ${batches?`<div class="sect"><h3>Out for repair</h3><div class="list">${batches}</div></div>`:''}
+  </div><div class="mfoot" style="flex-wrap:wrap;gap:8px">${ed?(l.working?btn('fault','Mark not working'):'')+(l.notWorking?btn('repair','Send for repair','primary'):'')+(l.nonrep?btn('scrap','Request scrap approval'):'')+btn('edit','Edit'):''}${canEqAdmin()?btn('del','Delete','danger'):''}<span class="sp"></span><button class="btn" data-act="close">Close</button></div>`);
+}
+function eqForm(id){
+  const l=id?eqLines().find(x=>x.id===id):null;const d=l||mkEq({cat:eqFCat||eqCats()[0].name,loc:eqFLoc||HALLS[0].id});
+  openModal(`<div class="mhead"><h2>${l?'Edit equipment':'Add equipment'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <form id="eqForm" novalidate><div class="mbody"><div class="grid2">
+   <label class="field"><span>Category</span><select id="eq-cat">${eqCats().map(c=>`<option ${d.cat===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+   <label class="field"><span>Place</span><select id="eq-loc">${eqPlaces().map(p=>`<option value="${esc(p.v)}" ${d.loc===p.v?'selected':''}>${esc(p.n)}</option>`).join('')}</select></label>
+   <label class="field"><span id="eq-il">Item</span><input type="text" id="eq-item" list="eq-il-l" value="${esc(d.item)}"><datalist id="eq-il-l"></datalist></label>
+   <label class="field"><span>Brand</span><input type="text" id="eq-brand" value="${esc(d.brand)}"></label>
+   <label class="field"><span id="eq-sl">Spec</span><input type="text" id="eq-spec" list="eq-sl-l" value="${esc(d.spec)}"><datalist id="eq-sl-l"></datalist></label>
+   <label class="field"><span>Installation year</span><input type="number" id="eq-year" min="1990" max="2100" value="${esc(d.year)}"></label>
+   <label class="field"><span>Working (quantity)</span><input type="number" id="eq-w" min="0" value="${d.working}"></label>
+   <label class="field"><span>Not working (quantity)</span><input type="number" id="eq-nw" min="0" value="${d.notWorking}"></label>
+   <label class="field"><span>Warranty / AMC end date</span><input type="date" id="eq-warr" value="${esc(d.warranty)}"></label>
+   <label class="field"><span>Notes</span><input type="text" id="eq-notes" value="${esc(d.notes)}"></label></div>
+   ${l&&(l.repair||l.nonrep)?`<p class="note">${l.repair} in repair and ${l.nonrep} non-repairable are changed from the item screen, not here.</p>`:''}<div id="eq-err"></div></div>
+  <div class="mfoot"><button type="button" class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn primary" type="submit">Save</button></div></form>`);
+  const fill=()=>{const c=eqCatOf($('#eq-cat').value);$('#eq-il').textContent=c.itemLabel;$('#eq-sl').textContent=c.specLabel;$('#eq-il-l').innerHTML=c.itemOpts.map(o=>`<option value="${esc(o)}">`).join('');$('#eq-sl-l').innerHTML=c.specOpts.map(o=>`<option value="${esc(o)}">`).join('')};
+  fill();$('#eq-cat').addEventListener('change',fill);
+  $('#eqForm').addEventListener('submit',e=>{e.preventDefault();
+    const w=eqNum($('#eq-w').value),nw=eqNum($('#eq-nw').value);
+    const item=$('#eq-item').value.trim(),brand=$('#eq-brand').value.trim(),spec=$('#eq-spec').value.trim();
+    if(!item&&!brand&&!spec)return errBox('#eq-err','Enter at least the item, brand or spec.');
+    if(!l&&w+nw===0)return errBox('#eq-err','Enter the quantity.');
+    const o={cat:$('#eq-cat').value,loc:$('#eq-loc').value,item,brand,spec,year:$('#eq-year').value.trim(),warranty:$('#eq-warr').value,notes:$('#eq-notes').value.trim(),working:w,notWorking:nw};
+    if(l)Object.assign(l,o);else eqLines().push(mkEq(o));
+    save();closeModal();go('stock');toast('Saved')});
+}
+function eqQtyForm(id,kind){
+  const l=eqLines().find(x=>x.id===id);if(!l)return;
+  const max=kind==='fault'?l.working:kind==='repair'?l.notWorking:l.nonrep-S.requests.filter(r=>r.type==='scrap'&&r.equip===id&&r.status==='Pending approval').reduce((a,r)=>a+r.qty,0);
+  if(max<1){toast('Nothing available for this step');return}
+  const T_={fault:'Mark not working',repair:'Send for repair',scrap:'Request scrap approval'}[kind];
+  openModal(`<div class="mhead"><h2>${T_}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <form id="eqQ" novalidate><div class="mbody"><div class="note"><b>${esc(eqTitle(l))}</b> · ${esc(placeName(l.loc))}</div>
+   <div class="grid2"><label class="field"><span>Quantity (up to ${max})</span><input type="number" id="q-n" min="1" max="${max}" value="1"></label>
+   ${kind==='repair'?`<label class="field"><span>Repair vendor *</span><input type="text" id="q-v"></label><label class="field"><span>Expected return</span><input type="date" id="q-r" min="${T}"></label>`:''}
+   ${kind==='fault'?'<label class="field"><span>What is wrong</span><input type="text" id="q-note"></label>':''}</div>
+   ${kind==='scrap'?'<p class="note">The Project Director must approve before these are written off.</p>':''}<div id="q-err"></div></div>
+  <div class="mfoot"><button type="button" class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn primary" type="submit">${kind==='repair'?'Create gate pass':kind==='scrap'?'Send for approval':'Save'}</button></div></form>`);
+  $('#eqQ').addEventListener('submit',e=>{e.preventDefault();
+    const n=eqNum($('#q-n').value);if(n<1||n>max)return errBox('#q-err','Enter a quantity from 1 to '+max+'.');
+    if(kind==='fault'){l.working-=n;l.notWorking+=n;const nt=$('#q-note').value.trim();if(nt)l.notes=nt;save();closeModal();go('stock');toast(n+' marked not working');return}
+    if(kind==='repair'){const v=$('#q-v').value.trim();if(!v)return errBox('#q-err','Enter the repair vendor.');
+      const no='GP-'+pad(++S.seq.gp);S.gatepasses.push({no,type:'Returnable',items:`${eqTitle(l)} (${l.cat}) × ${n} from ${placeName(l.loc)}`,to:v,vehicle:'—',purpose:'Repair',date:T,ret:$('#q-r').value||'',status:'Out',by:perm().label,eq:l.id});
+      l.notWorking-=n;l.repair+=n;(l.out=l.out||[]).push({gp:no,qty:n,vendor:v,date:T});save();closeModal();go('stock');toast('Gate pass '+no+' created');return}
+    const id2='PR-'+pad(++S.seq.pr);
+    const r={id:id2,type:'scrap',title:`Scrap ${eqTitle(l)} × ${n} (${placeName(l.loc)})`,cat:eqCatFor(l.cat),loc:placeName(l.loc),urgency:'Normal',reason:'Non-repairable',items:[],scope:'',est:0,byRole:role,byName:perm().label,date:T,equip:l.id,qty:n,chain:[{role:'pd',status:'pending'}],status:'Pending approval',log:[]};
+    rlog(r,'Scrap request raised. Needs Project Director');S.requests.push(r);save();closeModal();stockTab='requests';go('stock');showReq(id2);toast('Scrap request sent to the Project Director')});
+}
+function eqResult(id,i){
+  const l=eqLines().find(x=>x.id===id);const b=l&&(l.out||[])[i];if(!b)return;
+  openModal(`<div class="mhead"><h2>Repair result</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <form id="eqR" novalidate><div class="mbody"><div class="note"><b>${esc(eqTitle(l))}</b> · ${b.qty} at ${esc(b.vendor||'repair')}${b.gp?' · gate pass '+esc(b.gp):''}</div>
+   <label class="field"><span>How many were repaired and are working now? (0 to ${b.qty})</span><input type="number" id="r-n" min="0" max="${b.qty}" value="${b.qty}"></label>
+   <p class="note">The rest (${b.qty} minus this number) are marked non-repairable. The gate pass is closed as returned.</p><div id="r-err"></div></div>
+  <div class="mfoot"><button type="button" class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn primary" type="submit">Save result</button></div></form>`);
+  $('#eqR').addEventListener('submit',e=>{e.preventDefault();const n=eqNum($('#r-n').value);if(n>b.qty)return errBox('#r-err','Cannot be more than '+b.qty+'.');
+    l.repair-=b.qty;l.working+=n;l.nonrep+=b.qty-n;l.out.splice(i,1);
+    const g=S.gatepasses.find(x=>x.no===b.gp);if(g&&g.status==='Out')g.status='Returned';
+    save();closeModal();go(view==='gatepass'?'gatepass':'stock');toast(n+' back in service'+(b.qty-n?', '+(b.qty-n)+' non-repairable':''))});
+}
+function eqLists(){
+  const cs=eqCats(),ex=eqExtra();
+  openModal(`<div class="mhead"><h2>Categories and places</h2><button class="x" data-act="close" aria-label="Close">×</button></div><div class="mbody">
+   <div class="sect"><h3>Add a category</h3><div class="grid2"><label class="field"><span>Category name</span><input type="text" id="l-cat" placeholder="e.g. Kitchen"></label><label class="field"><span>Item column name</span><input type="text" id="l-il" placeholder="Item"></label><label class="field"><span>Spec column name</span><input type="text" id="l-sl" placeholder="Spec (size, watt …)"></label></div><button class="btn sm primary" data-eq="addcat" style="margin-top:8px">Add category</button></div>
+   <div class="sect"><h3>Add a place</h3><div style="display:flex;gap:8px"><input type="text" id="l-place" placeholder="e.g. Generator room" style="flex:1"><button class="btn primary" data-eq="addplace">Add</button></div>
+   <p class="muted" style="margin:8px 0 0">Places: ${HALLS.map(h=>esc(h.name)).join(', ')}${ex.length?', ':''}${ex.map((x,i)=>`${esc(x)} <button class="btn sm" data-eq="delplace" data-i="${i}">remove</button>`).join(', ')}</p></div>
+   <div class="sect"><h3>Categories now</h3><p class="muted" style="margin:0">${cs.map(c=>esc(c.name)).join(', ')}</p></div>
+  </div><div class="mfoot"><span class="sp"></span><button class="btn" data-act="close">Close</button></div>`);
+}
+function eqAct(a,t){
+  const id=t.dataset.id;
+  if(a==='view'){eqView=t.dataset.v;go('stock')}
+  else if(a==='open')eqOpen(id);
+  else if(a==='add'&&canEquip())eqForm(null);
+  else if(a==='edit'&&canEquip())eqForm(id);
+  else if((a==='fault'||a==='repair'||a==='scrap')&&canEquip())eqQtyForm(id,a);
+  else if(a==='result'&&canEquip())eqResult(id,+t.dataset.i);
+  else if(a==='del'&&canEqAdmin()){const l=eqLines().find(x=>x.id===id);if(l&&confirm('Delete '+eqTitle(l)+' from the list?')){S.equip=eqLines().filter(x=>x.id!==id);save();closeModal();go('stock');toast('Deleted')}}
+  else if(a==='csv')eqDownloadCsv();
+  else if(a==='print')window.print();
+  else if(a==='lists'&&canEqAdmin())eqLists();
+  else if(a==='addcat'&&canEqAdmin()){const n=$('#l-cat').value.trim();if(!n)return toast('Enter the category name');
+    if(eqCats().some(c=>c.name.toLowerCase()===n.toLowerCase()))return toast('That category already exists');
+    S.eqCats=clone(eqCats());const other=S.eqCats.findIndex(c=>c.name==='Other');const nc={name:n,itemLabel:$('#l-il').value.trim()||'Item',itemOpts:[],specLabel:$('#l-sl').value.trim()||'Spec',specOpts:[]};
+    if(other>=0)S.eqCats.splice(other,0,nc);else S.eqCats.push(nc);save();eqLists();toast('Category added')}
+  else if(a==='addplace'&&canEqAdmin()){const n=$('#l-place').value.trim();if(!n)return toast('Enter the place name');
+    if(eqPlaces().some(p=>p.n.toLowerCase()===n.toLowerCase()))return toast('That place already exists');
+    S.eqExtra=[...eqExtra(),n];save();eqLists();toast('Place added')}
+  else if(a==='delplace'&&canEqAdmin()){const x=eqExtra()[+t.dataset.i];if(eqLines().some(l=>l.loc===x))return toast('Items are still listed at '+x);
+    S.eqExtra=eqExtra().filter((_,i)=>i!==+t.dataset.i);save();eqLists()}
+}
+document.addEventListener('change',e=>{if(e.target.id==='eq-fc'){eqFCat=e.target.value;go('stock')}else if(e.target.id==='eq-fl'){eqFLoc=e.target.value;go('stock')}});
+
 /* ================= STOCK & APPROVALS ================= */
 const APR_LABEL={sup:'Service Supervisor',pm:'Purchase Manager',dir:'Director',pd:'Project Director'};
 const APR_ABBR={sup:'SUP',pm:'PM',dir:'DIR',pd:'PD'};
@@ -1193,7 +1404,7 @@ function myActionRows(){
 /* ----- seed ----- */
 function seedStock(s){
   s.limits={t1:10000,t2:100000};s.staff=seedStaffObjs();s.attendance=seedStaffObjs().map((x,i)=>({id:T+'|'+x.id,date:T,sid:x.id,name:x.name,status:i<6?'On duty':'Not marked',in:i<6?x.from:'',out:''})).filter(a=>a.status==='On duty');
-  s.assets=clone(ASSETS);s.consum=clone(CONSUM);
+  s.assets=[];s.equip=eqSeed();s.consum=clone(CONSUM);
   s.register=REGISTER.map(r=>({id:rid(),date:ymd(addDays(TODAY,r[0])),type:r[1],items:r[2],party:r[3],ref:r[4],value:r[5]}));
   s.seq.pr=0;s.seq.wo=0;s.seq.asset=20;s.requests=[];
   const D=o=>ymd(addDays(TODAY,o));
@@ -1229,7 +1440,7 @@ function seedStock(s){
 let stockTab='requests',reqFilter='all';
 function renderStock(){
   const p=perm();
-  const tabs=[['requests','Requests & approvals'],['assets','Assets & repair'],['consum','Consumables'],['register','Inward / outward register']];
+  const tabs=[['requests','Requests & approvals'],['equip','Equipment list'],['consum','Consumables'],['register','Inward / outward register']];
   const waiting=S.requests.filter(needsMe).length;
   let body='',acts='';
   if(stockTab==='requests'){
@@ -1251,10 +1462,9 @@ function renderStock(){
     </tbody></table></div>
     <p class="note" style="margin:0">Approval levels: up to ${inr(S.limits.t1)} · Service Supervisor. Up to ${inr(S.limits.t2)} · Purchase Manager and Director. Above that · Project Director. Scrap always needs the Project Director. Inspection is done by the Service Supervisor. Admin can change the limits in Settings.</p>`;
     if(p.raise)acts=`<button class="btn primary" data-sk="newreq">+ New request</button>`;
-  }else if(stockTab==='assets'){
-    const stPill=s=>`<span class="pill ${s==='Working'||s==='Repaired'||s==='Scrapped'?'st-paid':s==='Non-repairable'||s==='Faulty'?'st-cancelled':'st-tentative'}">${esc(s)}</span>`;
-    body=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Asset code</th><th>Item</th><th>Category</th><th>Location</th><th>Status</th><th></th></tr></thead><tbody>${S.assets.map(a=>`<tr><td class="num">${esc(a[0])}</td><td><b>${esc(a[1])}</b></td><td>${esc(a[2])}</td><td>${esc(a[3])}</td><td>${stPill(a[4])}${a[5]&&a[4]==='Sent for repair'?`<div class="muted num" style="font-size:12px">Gate pass ${esc(a[5])}</div>`:''}</td><td style="white-space:nowrap">${assetBtns(a)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Repair flow: Working → Faulty → Sent for repair (gate pass is created) → Repaired, or Non-repairable → Scrap request (Project Director approves) → Scrapped.</p>`;
+  }else if(stockTab==='equip'){
+    body=renderEquip();
+    if(canEquip())acts=`<button class="btn primary" data-eq="add">+ Add equipment</button>`;
   }else if(stockTab==='consum'){
     body=`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Item</th><th>Category</th><th class="r">In stock</th><th class="r">Minimum</th><th>Level</th></tr></thead><tbody>${S.consum.map(c=>`<tr><td><b>${esc(c[0])}</b></td><td>${esc(c[1])}</td><td class="r">${c[2]} ${esc(c[4])}</td><td class="r">${c[3]}</td><td>${c[2]<c[3]?'<span class="pill st-gold">Low – reorder</span>':'<span class="pill st-paid">OK</span>'}</td></tr>`).join('')}</tbody></table></div>`;
     if(p.raise)acts=`<button class="btn primary" data-sk="issue">Issue stock (outward)</button>`;
@@ -1325,7 +1535,7 @@ function aprPanel(id,rl,dec){
     rlog(r,`${APR_LABEL[rl]} ${dec==='approve'?'approved':'rejected'}${rem?': '+rem:''}`);
     if(dec==='reject')r.status='Rejected';
     else if(r.chain.every(x=>x.status==='approved')){
-      if(r.type==='scrap'){const as=S.assets.find(x=>x[0]===r.asset);if(as)as[4]='Scrapped';r.status='Scrapped';rlog(r,'Asset written off as scrap','System')}
+      if(r.type==='scrap'){const el=eqLines().find(x=>x.id===r.equip);if(el){const q=Math.min(r.qty||0,el.nonrep);el.nonrep-=q;el.scrapped=(el.scrapped||0)+q}r.status='Scrapped';rlog(r,'Written off as scrap','System')}
       else{r.status='Sanctioned';rlog(r,'Fully sanctioned','System')}
     }
     afterReq(id,dec==='approve'?'Approval saved':'Request rejected')});
@@ -1369,7 +1579,7 @@ function inspectPanel(r){
       rlog(r,'Inspection failed. Goods returned to supplier on a gate pass')}
     else{
       r.items.forEach((it,k)=>{const q=acc[k];if(!q)return;
-        if(it.kind==='asset'){for(let n=0;n<q;n++)S.assets.push([PFX(r.cat)+'-'+pad(++S.seq.asset,3),it.name,r.cat,r.loc,'Working'])}
+        if(it.kind==='asset'){const ec=eqCatFor(r.cat);const hl=HALLS.find(h=>h.name===r.loc);const lc=hl?hl.id:r.loc;const ex=eqLines().find(x=>x.cat===ec&&x.item===it.name&&x.loc===lc&&!x.brand&&!x.spec);if(ex)ex.working+=q;else eqLines().push(mkEq({cat:ec,item:it.name,loc:lc,working:q,year:String(TODAY.getFullYear())}))}
         else{const c=S.consum.find(x=>x[0].toLowerCase()===it.name.toLowerCase());if(c)c[2]+=q;else S.consum.push([it.name,r.cat,q,Math.max(1,Math.round(q/2)),it.unit||'pcs'])}});
       S.register.push({id:rid(),date:T,type:'Inward',items:r.items.map((i,k)=>acc[k]?i.name+' × '+acc[k]:'').filter(Boolean).join(', '),party:r.purchase.supplier,ref:'Bill '+r.purchase.billNo+' · '+r.id,value:r.purchase.billAmt});
       r.status='Stocked';rlog(r,`Inspection ${r.inspection.result.toLowerCase()}. Added to stock`)}
@@ -1624,7 +1834,7 @@ function renderMaster(){
 
 /* ================= EVENTS ================= */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-nav],[data-open],[data-book],[data-act],[data-inv],[data-pf],[data-st],[data-ret],[data-slide],[data-cv],[data-req],[data-rq],[data-as],[data-rf],[data-sk],[data-viewas],[data-saveuser]');if(!t)return;
+  const t=e.target.closest('[data-nav],[data-open],[data-book],[data-act],[data-inv],[data-pf],[data-st],[data-ret],[data-slide],[data-cv],[data-req],[data-rq],[data-as],[data-eq],[data-rf],[data-sk],[data-viewas],[data-saveuser]');if(!t)return;
   if(t.dataset.slide!==undefined){showSlide(+t.dataset.slide);return}
   if(t.dataset.cv){calView=t.dataset.cv;go('calendar');return}
   if(t.dataset.viewas){if(masterReal)login(t.dataset.viewas);return}
@@ -1632,6 +1842,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.req){showReq(t.dataset.req);return}
   if(t.dataset.rq){rqAction(t.dataset.rq,t.dataset.id,t.dataset.role||'');return}
   if(t.dataset.as){assetAct(t.dataset.as,t.dataset.code);return}
+  if(t.dataset.eq){eqAct(t.dataset.eq,t);return}
   if(t.dataset.rf){reqFilter=t.dataset.rf;go('stock');return}
   if(t.dataset.sk){if(t.dataset.sk==='newreq')requestForm();else issueForm();return}
   if(t.dataset.nav){closeModal();go(t.dataset.nav);return}
@@ -1640,7 +1851,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.inv){showInvoice(t.dataset.inv);return}
   if(t.dataset.pf){payFilter=t.dataset.pf;go('payments');return}
   if(t.dataset.st){stockTab=t.dataset.st;go('stock');return}
-  if(t.dataset.ret){const g=S.gatepasses.find(x=>x.no===t.dataset.ret);g.status='Returned';save();go('gatepass');toast(`${g.no} marked returned`);return}
+  if(t.dataset.ret){const g=S.gatepasses.find(x=>x.no===t.dataset.ret);if(g.eq){const el=eqLines().find(x=>x.id===g.eq);const bi=el?(el.out||[]).findIndex(x=>x.gp===g.no):-1;if(bi>=0){eqResult(el.id,bi);return}}g.status='Returned';save();go('gatepass');toast(`${g.no} marked returned`);return}
   const a=t.dataset.act;
   if(a==='close')closeModal();
   else if(a==='logout'){closeModal();masterReal=false;if(REAL)realLogout();else{$('#lg-pass').value='demo1234';$('#lg-user').value='demo'}$('#app').hidden=true;$('#login').hidden=false;buildSlides()}
@@ -1698,10 +1909,11 @@ const COLL={
   assets:{key:x=>x[0]},
   consum:{key:x=>x[0]},
   register:{key:x=>x.id},
-  attendance:{key:x=>x.id}
+  attendance:{key:x=>x.id},
+  equip:{key:x=>x.id}
 };
-const SKEYS=['prices','co','limits','modules','lic','hallCfg','staff'];
-function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[]}}
+const SKEYS=['prices','co','limits','modules','lic','hallCfg','staff','eqCats','eqExtra'];
+function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[],equip:[],eqCats:null,eqExtra:null}}
 function snapOf(st){
   const o={};
   for(const [c,d] of Object.entries(COLL)){const m={};(st[c]||[]).forEach(x=>{m[d.key(x)]=JSON.stringify(x)});o[c]=m}
