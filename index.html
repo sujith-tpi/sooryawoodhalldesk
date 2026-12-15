@@ -334,7 +334,7 @@ table.mg{border-collapse:separate;border-spacing:0;width:100%;min-width:calc(56p
 .chainrow:first-child{border-top:0}
 input[type=file]{width:100%;padding:7px;border:1px dashed var(--line);border-radius:8px;background:var(--surface)}
 .roles{grid-template-columns:1fr 1fr}
-@media print{#login,header,.topbar,nav,#nav,.tabs,.btn,button,#toast,.acts{display:none!important}body{background:#fff}.stack{display:block}}
+@media print{body.pm #app,body.pm #login{display:none!important}body.pm #modal{position:static!important;display:block!important;background:#fff!important;overflow:visible!important;padding:0!important}body.pm .mbox{box-shadow:none!important;max-width:none!important;border-radius:0!important}body.pm .mfoot,body.pm .x,body.pm .note{display:none!important}#login,header,.topbar,nav,#nav,.tabs,.btn,button,#toast,.acts{display:none!important}body{background:#fff}.stack{display:block}}
 </style>
 
 </head>
@@ -953,6 +953,7 @@ async function saveBooking(){
   if(v.adv>0&&mode==='UPI'&&!ref)errs.push('Enter the UPI reference number for the advance.');
   if(errs.length){$('#f-err').innerHTML=`<div class="warn st-cancelled">${errs.map(esc).join('<br>')}</div>`;$('#f-err').scrollIntoView({block:'nearest'});return}
   if(editBk){
+    if(!canEditBk(editBk)){$('#f-err').innerHTML='<div class="warn st-cancelled">You do not have permission to edit this booking.</div>';return}
     const eb=editBk,old=clone(eb);
     Object.assign(eb,{date:v.date,slot:v.slot,lines:v.lines,customer:{name,phone,addr:$('#f-addr').value.trim(),gstin:$('#f-gstin').value.trim().toUpperCase()},event:$('#f-event').value,guests:+$('#f-guests').value||0,extras:v.extras,extrasDesc:$('#f-xdesc').value.trim(),discount:v.discount,override:ovr});
     (eb.history=eb.history||[]).push({d:T,by:perm().user,t:'Edited'});
@@ -975,14 +976,124 @@ async function saveBooking(){
   showBooking(b.id);toast(`Booking ${b.id} saved`);
 }
 
+/* ================= EDIT PERMISSION, RECEIPTS, DELETE ================= */
+const isAdm=()=>role==='admin'||role==='master';
+const myKey=()=>(typeof REAL!=='undefined'&&REAL)?ME.id:role;
+const grantsL=()=>S.grants||(S.grants=[]);
+const hasGrant=bid=>grantsL().some(g=>g.bk===bid&&g.date===T&&g.to===myKey());
+const canEditBk=b=>!b.cancelled&&(isAdm()||hasGrant(b.id));
+const canEditPay=b=>isAdm()||hasGrant(b.id);
+async function commit(revert){
+  if(typeof REAL!=='undefined'&&REAL){
+    try{await strictSync();return true}
+    catch(e){if(revert)revert();try{await refresh(true)}catch(x){}toast(friendly(e));return false}
+  }
+  save();return true;
+}
+function printModal(){document.body.classList.add('pm');setTimeout(()=>window.print(),60)}
+window.addEventListener('afterprint',()=>document.body.classList.remove('pm'));
+function showReceipt(id,rc){
+  const b=S.bookings.find(x=>x.id===id);const i=b?b.payments.findIndex(x=>x.rc===rc):-1;if(i<0)return;
+  const p=b.payments[i];const t=totals(b);
+  const before=b.payments.slice(0,i+1).reduce((a,x)=>a+x.amount,0);const bal=Math.max(0,t.total-before);
+  openModal(`<div class="mhead"><h2>Payment receipt</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="mbody"><div class="inv">
+   <div class="ih"><div><h3>${esc(S.co.name)}</h3><div class="muted">${esc(S.co.addr)}</div><div class="num">GSTIN: <b>${esc(S.co.gstin)}</b> · ${esc(S.co.phone)}</div></div>
+   <div><div class="tag">Receipt</div><div class="num" style="text-align:right">No. <b>${esc(p.rc)}</b><br>Date: ${nice(p.date)}</div></div></div>
+   <div class="grid2"><div><div class="label">Received from</div><b>${esc(b.customer.name)}</b><div class="num">+91 ${esc(b.customer.phone)}</div></div>
+    <div><div class="label">Towards</div><b>${esc(hallNames(b))} · ${SLOTS[b.slot].short}</b><div>${nice(b.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><div class="muted">Booking ${b.id} · Invoice ${esc(b.inv)}</div></div></div>
+   <div style="overflow-x:auto"><table class="num"><tbody>
+    <tr><td><b>${esc(p.note||'Payment')}</b></td><td class="r"><b>${inr(p.amount)}</b></td></tr>
+    <tr><td>Mode</td><td class="r">${esc(p.mode)}${p.ref?' · '+esc(p.ref):''}</td></tr>
+    <tr><td>Invoice total</td><td class="r">${inr(t.total)}</td></tr>
+    <tr><td>Total received up to this receipt</td><td class="r">${inr(before)}</td></tr>
+    <tr><td><b>Balance due</b></td><td class="r"><b>${inr(bal)}</b></td></tr></tbody></table></div>
+   <div class="words">${words(p.amount)}</div>
+   ${p.edited?`<div class="muted" style="font-size:12px">Revised on ${nice(p.edited.d)}.</div>`:''}
+   <div class="grid2" style="align-items:end"><div class="muted" style="font-size:12px">Subject to realisation of UPI payment.</div><div style="text-align:right"><div style="height:34px"></div><b>For ${esc(S.co.name)}</b><div class="muted" style="font-size:12px">Authorised signatory</div></div></div>
+  </div></div>
+  <div class="mfoot"><button class="btn" data-open="${b.id}">← Back to booking</button><span class="sp"></span><button class="btn primary" data-act="printm">Print / PDF</button></div>`,true);
+}
+function payEditPanel(id,rc){
+  const b=S.bookings.find(x=>x.id===id);const p=b&&b.payments.find(x=>x.rc===rc);if(!p||!canEditPay(b))return;
+  const t=totals(b);const max=Math.max(0,t.total-(t.paid-p.amount));
+  $('#actArea').innerHTML=`<form class="panel" id="peForm" novalidate><b>Edit receipt ${esc(rc)}</b>
+   <div class="grid3"><label class="field"><span>Amount (₹)</span><input type="number" id="pe-amt" min="1" value="${p.amount}"></label>
+   <label class="field"><span>Date</span><input type="date" id="pe-date" value="${p.date}"></label>
+   <label class="field"><span>Mode</span><select id="pe-mode"><option ${p.mode==='Cash'?'selected':''}>Cash</option><option ${p.mode==='UPI'?'selected':''}>UPI</option></select></label></div>
+   <div class="grid2"><label class="field"><span>UPI reference no.</span><input type="text" id="pe-ref" value="${esc(p.ref||'')}" ${p.mode==='UPI'?'':'disabled'}></label>
+   <label class="field"><span>Note</span><input type="text" id="pe-note" value="${esc(p.note||'')}"></label></div>
+   <div id="pe-err"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-act="clearact">Back</button><button class="btn primary" type="submit">Save changes</button></div></form>`;
+  $('#pe-mode').addEventListener('change',e=>$('#pe-ref').disabled=e.target.value!=='UPI');
+  $('#peForm').addEventListener('submit',async e=>{e.preventDefault();
+    const amt=+$('#pe-amt').value,mode=$('#pe-mode').value,ref=$('#pe-ref').value.trim(),dt=$('#pe-date').value;
+    const err=!(amt>0)?'Enter an amount above zero.':amt>max?'Amount is more than the invoice total allows ('+inr(max)+').':!dt?'Choose the date.':mode==='UPI'&&!ref?'Enter the UPI reference number.':'';
+    if(err)return errBox('#pe-err',err);
+    const old=clone(p);
+    Object.assign(p,{amount:amt,date:dt,mode,ref:mode==='UPI'?ref:'',note:$('#pe-note').value.trim(),edited:{d:T,by:perm().user}});
+    const ok=await commit(()=>{Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,old)});
+    if(ok){go(view);showBooking(id);toast('Receipt '+rc+' updated')}else{showBooking(id)}});
+  $('#actArea').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+async function delPay(id,rc){
+  const b=S.bookings.find(x=>x.id===id);if(!b||!isAdm())return;const i=b.payments.findIndex(x=>x.rc===rc);if(i<0)return;const p=b.payments[i];
+  const reason=prompt('Reason for deleting receipt '+rc+' (required):');if(!reason||!reason.trim()){toast('A reason is needed to delete a receipt');return}
+  if(!confirm('Delete receipt '+rc+' of '+inr(p.amount)+'? The balance of this booking will increase by that amount.'))return;
+  const rec=b.payments.splice(i,1)[0];(b.delPay=b.delPay||[]).push({...rec,deleted:{d:T,by:perm().user,reason:reason.trim()}});
+  const ok=await commit(()=>{b.delPay.pop();b.payments.splice(i,0,rec)});
+  if(ok){go(view);showBooking(id);toast('Receipt '+rc+' deleted')}
+}
+async function delBooking(id){
+  if(!isAdm())return;const b=S.bookings.find(x=>x.id===id);if(!b)return;const t=totals(b);
+  const reason=prompt('Reason for deleting booking '+b.id+' (required):');if(!reason||!reason.trim()){toast('A reason is needed to delete a booking');return}
+  if(!confirm('Delete booking '+b.id+' ('+b.customer.name+', '+nice(b.date)+') for good?\n\nInvoice '+b.inv+' and '+b.payments.length+' receipt(s) worth '+inr(t.paid)+' are removed. The numbers will not be reused. If the customer only cancelled, use Cancel booking instead.'))return;
+  const idx=S.bookings.indexOf(b);const gs=S.grants||[];
+  const entry={id:b.id,inv:b.inv,rcs:b.payments.concat(b.delPay||[]).map(x=>x.rc),name:b.customer.name,date:b.date,total:t.total,paid:t.paid,by:perm().user,on:T,reason:reason.trim()};
+  S.bookings.splice(idx,1);S.grants=gs.filter(g=>g.bk!==id);(S.delBooks=S.delBooks||[]).push(entry);
+  const ok=await commit(()=>{S.bookings.splice(idx,0,b);S.grants=gs;S.delBooks.pop()});
+  if(ok){closeModal();go(view);toast('Booking '+id+' deleted')}
+}
+async function grantPanel(id){
+  if(!isAdm())return;const b=S.bookings.find(x=>x.id===id);if(!b)return;
+  $('#actArea').innerHTML='<div class="panel"><b>Loading…</b></div>';
+  let people=[];
+  if(typeof REAL!=='undefined'&&REAL){
+    const {data}=await sb.from('profiles').select('id,name,email,role').order('email');
+    people=(data||[]).filter(u=>!['master','admin','none'].includes(u.role)).map(u=>({id:u.id,label:(u.name||u.email)+' · '+(ROLES[u.role]?ROLES[u.role].label:u.role)}));
+  }else people=['manager','supervisor','purchase','staff','director','projdir'].map(r=>({id:r,label:ROLES[r].label}));
+  const act=grantsL().filter(g=>g.bk===id&&g.date>=T).sort((a,b)=>a.date.localeCompare(b.date));
+  $('#actArea').innerHTML=`<form class="panel" id="grForm" novalidate><b>Edit permission for ${esc(id)}</b>
+   <p class="muted" style="margin:0">The person can edit this booking, edit its receipts and record payments only on the date you choose. Deleting stays with the admin.</p>
+   ${act.length?`<div class="list">${act.map(g=>`<div class="row"><div class="grow"><div class="t" style="font-weight:600">${esc(g.toName)}</div><div class="s">On ${nice(g.date,{weekday:'short',day:'numeric',month:'short'})} · given by ${esc(g.by)}</div></div><button type="button" class="btn sm danger" data-act="revoke" data-gid="${esc(g.id)}" data-id="${esc(id)}">Revoke</button></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No active permissions.</p>'}
+   <div class="grid2"><label class="field"><span>Person</span><select id="gr-who">${people.map(u=>`<option value="${esc(u.id)}">${esc(u.label)}</option>`).join('')||'<option value="">No other logins yet</option>'}</select></label>
+   <label class="field"><span>Allowed on date</span><input type="date" id="gr-date" min="${T}" value="${T}"></label></div>
+   <div id="gr-err"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-act="clearact">Close</button><button class="btn primary" type="submit">Give permission</button></div></form>`;
+  $('#grForm').addEventListener('submit',async e=>{e.preventDefault();
+    const who=$('#gr-who').value,dt=$('#gr-date').value;if(!who)return errBox('#gr-err','Choose a person.');if(!dt||dt<T)return errBox('#gr-err','Choose today or a later date.');
+    const gid=dt+'|'+id+'|'+who;if(grantsL().some(g=>g.id===gid))return errBox('#gr-err','That person already has permission on that date.');
+    const g={id:gid,bk:id,to:who,toName:$('#gr-who').selectedOptions[0].textContent,date:dt,by:perm().user,created:T};
+    grantsL().push(g);const ok=await commit(()=>{S.grants=S.grants.filter(x=>x!==g)});
+    if(ok){toast('Permission given');grantPanel(id)}});
+  $('#actArea').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+async function revokeGrant(gid,id){
+  if(!isAdm())return;const old=grantsL().slice();S.grants=old.filter(g=>g.id!==gid);
+  const ok=await commit(()=>{S.grants=old});if(ok){toast('Permission removed');grantPanel(id)}
+}
+function delLogHtml(){
+  const l=S.delBooks||[];
+  return`<div class="card"><h2>Deleted bookings log</h2>${l.length?`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Booking</th><th>Customer</th><th>Deleted</th><th>Reason</th></tr></thead><tbody>${l.slice().reverse().map(x=>`<tr><td><b>${esc(x.id)}</b><div class="muted" style="font-size:12px">${esc(x.inv)}</div></td><td>${esc(x.name)}<div class="muted" style="font-size:12px">${nice(x.date)} · ${inr(x.total)}</div></td><td>${nice(x.on)}<div class="muted" style="font-size:12px">${esc(x.by)}</div></td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:0">No bookings have been deleted.</p>'}</div>`;
+}
+
 /* ================= BOOKING DETAILS ================= */
 function showBooking(id){
   const b=S.bookings.find(x=>x.id===id);if(!b)return;const p=perm();const t=totals(b);const st=status(b);
   const money=!p.noMoney;
-  const pays=b.payments.length?`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Receipt</th><th>Date</th><th>For</th><th>Mode</th><th class="r">Amount</th></tr></thead><tbody>${b.payments.map(x=>`<tr><td>${x.rc}</td><td>${nice(x.date)}</td><td>${esc(x.note)}</td><td>${esc(x.mode)}${x.ref?`<div class="muted" style="font-size:12px">${esc(x.ref)}</div>`:''}</td><td class="r"><b>${inr(x.amount)}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:0">No payments yet.</p>';
+  const pays=b.payments.length?`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Receipt</th><th>Date</th><th>For</th><th>Mode</th><th class="r">Amount</th><th></th></tr></thead><tbody>${b.payments.map(x=>`<tr><td>${x.rc}${x.edited?'<div class="muted" style="font-size:12px">edited</div>':''}</td><td>${nice(x.date)}</td><td>${esc(x.note)}</td><td>${esc(x.mode)}${x.ref?`<div class="muted" style="font-size:12px">${esc(x.ref)}</div>`:''}</td><td class="r"><b>${inr(x.amount)}</b></td><td style="white-space:nowrap"><button class="btn sm" data-act="rcpt" data-id="${b.id}" data-rc="${x.rc}">Receipt</button>${canEditPay(b)?` <button class="btn sm" data-act="editpay" data-id="${b.id}" data-rc="${x.rc}">Edit</button>`:''}${isAdm()?` <button class="btn sm danger" data-act="delpay" data-id="${b.id}" data-rc="${x.rc}">Delete</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:0">No payments yet.</p>';
   openModal(`<div class="mhead"><div><div class="label">${b.id}</div><h2>${esc(b.customer.name)}</h2></div>${pill(st)}<button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="mbody">
     ${b.cancelled?`<div class="warn st-cancelled">Cancelled on ${nice(b.cancelled.date)}. ${esc(b.cancelled.reason||'')} ${money?`Refund ${b.cancelled.pct}% of amount paid: ${inr(b.cancelled.refund)}.`:''}</div>`:''}
+    ${!isAdm()&&hasGrant(b.id)?`<div class="note">The admin has allowed you to edit this booking and its receipts today.</div>`:''}
     ${b.override?`<div class="note">Booked with admin override on a floor already held by another customer.</div>`:''}
     ${(b.history||[]).length?`<div class="note">Last edited ${nice(b.history[b.history.length-1].d)} by ${esc(b.history[b.history.length-1].by)}.</div>`:''}
     <div class="sect"><h3>Event</h3><div class="kv">
@@ -1006,14 +1117,15 @@ function showBooking(id){
       <div class="tot"><span>Total</span><span>${inr(t.total)}</span></div>
       <div><span>Paid</span><span>${inr(t.paid)}</span></div>
       <div class="bal"><span>Balance</span><span>${inr(b.cancelled?0:t.balance)}</span></div></div></div>
-    <div class="sect"><h3>Payments</h3>${pays}</div>`:''}
+    <div class="sect"><h3>Payments</h3>${pays}${isAdm()&&(b.delPay||[]).length?`<p class="muted" style="margin:8px 0 0;font-size:12px">Deleted receipts: ${b.delPay.map(x=>esc(x.rc)+' '+inr(x.amount)+' ('+nice(x.deleted.d)+', '+esc(x.deleted.reason)+')').join('; ')}</p>`:''}</div>`:''}
     <div id="actArea"></div>
   </div>
   <div class="mfoot">
     ${money?`<button class="btn" data-inv="${b.id}">GST invoice</button>`:''}
     <button class="btn" data-act="wa" data-id="${b.id}">WhatsApp message</button>
     <span class="sp"></span>
-    ${!b.cancelled&&p.book?`<button class="btn" data-act="editbk" data-id="${b.id}">Edit booking</button>`:''}
+    ${canEditBk(b)?`<button class="btn" data-act="editbk" data-id="${b.id}">Edit booking</button>`:''}
+    ${isAdm()?`<button class="btn" data-act="grantbk" data-id="${b.id}">Permissions</button><button class="btn danger" data-act="delbk" data-id="${b.id}">Delete booking</button>`:''}
     ${!b.cancelled&&p.cancel?`<button class="btn danger" data-act="cancelbk" data-id="${b.id}">Cancel booking</button>`:''}
     ${!b.cancelled&&p.pay&&t.balance>0?`<button class="btn primary" data-act="addpay" data-id="${b.id}">Record payment</button>`:''}
   </div>`);
@@ -1081,7 +1193,7 @@ function showInvoice(id){
     <div class="words">${words(t.total)}</div>
     <div class="grid2" style="align-items:end"><div class="muted" style="font-size:12px">Balance to be paid 7 days before the event. Cancellation as per hall policy. Subject to local jurisdiction.</div><div style="text-align:right"><div style="height:34px"></div><b>For ${esc(S.co.name)}</b><div class="muted" style="font-size:12px">Authorised signatory</div></div></div>
   </div><div class="note">Business details are sample values; change them under Settings. The full version saves this as a PDF and sends it on WhatsApp.</div></div>
-  <div class="mfoot"><button class="btn" data-open="${b.id}">← Back to booking</button></div>`,true);
+  <div class="mfoot"><button class="btn" data-open="${b.id}">← Back to booking</button><span class="sp"></span><button class="btn primary" data-act="printm">Print / PDF</button></div>`,true);
 }
 
 /* ================= PAYMENTS ================= */
@@ -1813,6 +1925,7 @@ function renderSettings(){
     <label class="field"><span>Address</span><input type="text" id="co-addr" value="${esc(S.co.addr)}"></label>
     <label class="field"><span>Phone</span><input type="text" id="co-phone" value="${esc(S.co.phone)}"></label>
   </div></div>
+  ${isAdm()?delLogHtml():''}
   ${REAL?usersCardHtml():''}
   <div class="card"><h2>Approval limits for stock requests and work orders</h2><div class="grid2">
     <label class="field"><span>Service Supervisor approves up to (₹)</span><input type="number" min="0" id="lim-1" value="${S.limits.t1}"></label>
@@ -1905,7 +2018,14 @@ document.addEventListener('click',e=>{
   else if(a==='sttab'){staffTab=t.dataset.t;go('staff')}
   else if(a==='sttoday'){staffDate=T;go('staff')}
   else if(a==='addpay')payPanel(t.dataset.id);
-  else if(a==='editbk'){const b=S.bookings.find(x=>x.id===t.dataset.id);if(b&&perm().book&&!b.cancelled){closeModal();bookingForm(null,b)}}
+  else if(a==='editbk'){const b=S.bookings.find(x=>x.id===t.dataset.id);if(b&&canEditBk(b)){closeModal();bookingForm(null,b)}else toast('Only the admin can edit a booking, or someone the admin has allowed for today')}
+  else if(a==='rcpt')showReceipt(t.dataset.id,t.dataset.rc);
+  else if(a==='editpay')payEditPanel(t.dataset.id,t.dataset.rc);
+  else if(a==='delpay')delPay(t.dataset.id,t.dataset.rc);
+  else if(a==='delbk')delBooking(t.dataset.id);
+  else if(a==='grantbk')grantPanel(t.dataset.id);
+  else if(a==='revoke')revokeGrant(t.dataset.gid,t.dataset.id);
+  else if(a==='printm')printModal();
   else if(a==='cancelbk')cancelPanel(t.dataset.id);
   else if(a==='wa')waPanel(t.dataset.id);
   else if(a==='clearact')$('#actArea').innerHTML='';
@@ -1941,10 +2061,11 @@ const COLL={
   consum:{key:x=>x[0]},
   register:{key:x=>x.id},
   attendance:{key:x=>x.id},
-  equip:{key:x=>x.id}
+  equip:{key:x=>x.id},
+  grants:{key:x=>x.id}
 };
-const SKEYS=['prices','co','limits','modules','lic','hallCfg','staff','eqCats','eqExtra'];
-function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[],equip:[],eqCats:null,eqExtra:null}}
+const SKEYS=['prices','co','limits','modules','lic','hallCfg','staff','eqCats','eqExtra','delBooks'];
+function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[],equip:[],grants:[],delBooks:[],eqCats:null,eqExtra:null}}
 function snapOf(st){
   const o={};
   for(const [c,d] of Object.entries(COLL)){const m={};(st[c]||[]).forEach(x=>{m[d.key(x)]=JSON.stringify(x)});o[c]=m}
@@ -1952,13 +2073,14 @@ function snapOf(st){
 }
 function recomputeSeq(){
   const mx=(arr,re)=>arr.reduce((m,s)=>{const x=re.exec(String(s));return x?Math.max(m,+x[1]):m},0);
-  S.seq={bk:mx(S.bookings.map(b=>b.id),/BK-(\d+)/),inv:mx(S.bookings.map(b=>b.inv),/\/(\d+)$/),rc:mx(S.bookings.flatMap(b=>(b.payments||[]).map(p=>p.rc)),/RC-(\d+)/),
+  const DB=S.delBooks||[];S.seq={bk:mx(S.bookings.map(b=>b.id).concat(DB.map(x=>x.id)),/BK-(\d+)/),inv:mx(S.bookings.map(b=>b.inv).concat(DB.map(x=>x.inv)),/\/(\d+)$/),rc:mx(S.bookings.flatMap(b=>(b.payments||[]).concat(b.delPay||[]).map(p=>p.rc)).concat(DB.flatMap(x=>x.rcs||[])),/RC-(\d+)/),
     gp:mx(S.gatepasses.map(g=>g.no),/GP-(\d+)/),pr:mx(S.requests.map(r=>r.id),/PR-(\d+)/),wo:mx(S.requests.map(r=>r.id),/WO-(\d+)/),asset:Math.max(20,mx(S.assets.map(a=>a[0]),/-(\d+)$/))};
 }
 async function fetchAll(table,cols){
   let out=[],from=0;
   for(;;){
     let q=sb.from(table).select(cols||'*');
+    if(table==='grants'){const d=new Date();q=q.gte('id',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}
     if(table==='attendance'){const d=new Date();d.setDate(d.getDate()-62);q=q.gte('id',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}
     const {data,error}=await q.order(table==='settings'?'key':'id').range(from,from+999);
     if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000;
@@ -1980,7 +2102,7 @@ async function refresh(force){
   next.prices=Object.assign(clone(DEFAULT_PRICES),next.prices||{});
   next.co=Object.assign({...DEFAULT_CO},next.co||{});
   next.limits=Object.assign({t1:10000,t2:100000},next.limits||{});
-  next.staff=Array.isArray(next.staff)?next.staff:[];next.modules=next.modules||{};next.lic=next.lic||{};next.hallCfg=next.hallCfg||{};
+  next.staff=Array.isArray(next.staff)?next.staff:[];next.delBooks=Array.isArray(next.delBooks)?next.delBooks:[];next.modules=next.modules||{};next.lic=next.lic||{};next.hallCfg=next.hallCfg||{};
   const ns=snapOf(next);
   lastVer=parts.join('|');
   if(!force&&JSON.stringify(ns)===JSON.stringify(snap))return false;
