@@ -823,16 +823,18 @@ function scrollToToday(){
 function openModal(html,wide){$('#mbox').innerHTML=html;$('#mbox').style.maxWidth=wide?'880px':'760px';$('#modal').hidden=false;document.body.style.overflow='hidden';$('#modal').scrollTop=0}
 function closeModal(){$('#modal').hidden=true;document.body.style.overflow=''}
 const sel=()=>[...document.querySelectorAll('[name=fh]:checked')].map(x=>x.value);
-function bookingForm(pre){
-  const [hall,date,slot]=(pre||'||').split('|');
+let editBk=null;
+function bookingForm(pre,eb){
+  editBk=eb||null;
+  const [hall,date,slot]=eb?[eb.lines[0].hall,eb.date,eb.slot]:(pre||'||').split('|');
   const h=hall||'uma',sl=slot||'M',dt=date||T;
-  const box=x=>`<label class="hbox"><input type="checkbox" name="fh" value="${x.id}" ${x.id===h?'checked':''}><span><b>${esc(x.name)}</b><small>${x.seats} seats</small></span></label>`;
-  openModal(`<div class="mhead"><h2>New booking</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  const box=x=>`<label class="hbox"><input type="checkbox" name="fh" value="${x.id}" ${(eb?eb.lines.some(l=>l.hall===x.id):x.id===h)?'checked':''}><span><b>${esc(x.name)}</b><small>${x.seats} seats</small></span></label>`;
+  openModal(`<div class="mhead"><h2>${eb?'Edit booking · '+eb.id:'New booking'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
   <form id="bkForm" novalidate>
   <div class="mbody">
     <div class="sect"><h3>Date, session and halls</h3>
       <div class="grid2">
-        <label class="field"><span>Date</span><input type="date" id="f-date" value="${dt}" min="${T}"></label>
+        <label class="field"><span>Date</span><input type="date" id="f-date" value="${dt}" ${eb?'':`min="${T}"`}></label>
         <label class="field"><span>Session</span><select id="f-slot">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}" ${k===sl?'selected':''}>${v.short} · ${v.name} · ${v.time}</option>`).join('')}</select></label>
       </div>
       <div class="hallpick">
@@ -863,7 +865,7 @@ function bookingForm(pre){
       </div>
       <label class="field"><span>Extra charges for</span><input type="text" id="f-xdesc" placeholder="e.g. Generator, decoration, extra hours"></label>
     </div>
-    <div class="sect"><h3>Advance received</h3>
+    <div class="sect" id="f-advsect"><h3>Advance received</h3>
       <div class="grid3">
         <label class="field"><span>Amount (₹)</span><input type="number" id="f-adv" min="0" value="0"></label>
         <label class="field"><span>Mode</span><select id="f-mode"><option>Cash</option><option>UPI</option></select></label>
@@ -874,8 +876,15 @@ function bookingForm(pre){
     <div id="f-sum"></div>
     <div id="f-err"></div>
   </div>
-  <div class="mfoot"><button type="button" class="btn" data-act="close">Cancel</button><span class="sp"></span><button type="submit" class="btn primary">Save booking</button></div>
+  <div class="mfoot"><button type="button" class="btn" data-act="close">Cancel</button><span class="sp"></span><button type="submit" class="btn primary">${eb?'Save changes':'Save booking'}</button></div>
   </form>`);
+  if(eb){
+    $('#f-name').value=eb.customer.name;$('#f-phone').value=eb.customer.phone;$('#f-addr').value=eb.customer.addr||'';$('#f-gstin').value=eb.customer.gstin||'';
+    $('#f-event').value=eb.event;$('#f-guests').value=eb.guests||'';$('#f-extras').value=eb.extras||0;$('#f-disc').value=eb.discount||0;$('#f-xdesc').value=eb.extrasDesc||'';
+    const pd=eb.payments.reduce((a,x)=>a+x.amount,0);
+    $('#f-advsect').innerHTML=`<h3>Payments</h3><div class="note">Already received: <b>${inr(pd)}</b>. Receipts stay as they are. To record more money, use <b>Record payment</b> in the booking details.</div><input type="hidden" id="f-adv" value="0"><input type="hidden" id="f-mode" value="Cash"><input type="hidden" id="f-ref" value="">`;
+    $('#f-advsect').insertAdjacentHTML('beforebegin','<div class="note">The invoice number stays the same. Amounts on the invoice follow the changes you make here.</div>');
+  }
   setRents();recalc();
   const f=$('#bkForm');
   const upd=e=>{const t=e.target;if(t.name==='fh'||t.id==='f-slot')setRents();if(t.id==='f-mode')$('#f-ref').disabled=t.value!=='UPI';recalc()};
@@ -883,9 +892,15 @@ function bookingForm(pre){
   f.addEventListener('submit',e=>{e.preventDefault();saveBooking()});
   setTimeout(()=>$('#f-name').focus(),50);
 }
+function rentFor(id,s){
+  const cur=document.querySelector('#rent-'+id);if(cur&&cur.dataset.s===s)return cur.value;
+  if(editBk&&editBk.slot===s){const l=editBk.lines.find(x=>x.hall===id);if(l)return l.rent}
+  return S.prices[id][s];
+}
 function setRents(){
   const s=$('#f-slot').value,ids=sel();
-  $('#f-rents').innerHTML=ids.map(id=>`<label class="field"><span>${esc(hallOf(id).name)} rent (₹)</span><input type="number" min="0" id="rent-${id}" value="${S.prices[id][s]}"></label>`).join('')||'<p class="muted" style="margin:0">Select at least one hall.</p>';
+  const keep={};ids.forEach(id=>{keep[id]=rentFor(id,s)});
+  $('#f-rents').innerHTML=ids.map(id=>`<label class="field"><span>${esc(hallOf(id).name)} rent (₹)</span><input type="number" min="0" id="rent-${id}" data-s="${s}" value="${keep[id]}"></label>`).join('')||'<p class="muted" style="margin:0">Select at least one hall.</p>';
 }
 function formVals(){
   const halls=sel();
@@ -893,18 +908,18 @@ function formVals(){
 }
 function recalc(){
   const v=formVals();const phone=($('#f-phone').value||'').replace(/\D/g,'');
-  const t=totals({lines:v.lines,extras:v.extras,discount:v.discount,payments:[]});
+  const t=totals({lines:v.lines,extras:v.extras,discount:v.discount,payments:editBk?editBk.payments:[]});
   const prevOvr=!!(document.querySelector('#f-ovr')||{}).checked;
   let av='';
   if(!v.halls.length)av='<div class="warn st-tentative">Select at least one hall.</div>';
   else if(v.date){
-    const c=checkAvail(v.halls,v.date,v.slot,phone);
+    const c=checkAvail(v.halls,v.date,v.slot,phone,editBk&&editBk.id);
     const msgs=[];
     c.taken.forEach(x=>msgs.push(`<b>${esc(hallOf(x.hall).name)}</b> is already booked (${SLOTS[x.b.slot].short}) by ${esc(x.b.customer.name)}.`));
     const seen=new Set();
     c.locks.forEach(x=>{const k=x.hall+x.b.id;if(seen.has(k))return;seen.add(k);msgs.push(`<b>${esc(hallOf(x.hall).name)}</b> is not available: ${esc(x.b.customer.name)} has booked ${esc(hallNames(x.b))} (${SLOTS[x.b.slot].short}) on the same floor. Only the same customer (same mobile number) can book more halls here.`)});
     if(c.taken.length)av=`<div class="warn st-cancelled">${msgs.join('<br>')}</div>`;
-    else if(c.locks.length)av=`<div class="warn st-cancelled">${msgs.join('<br>')}</div>`+((role==='admin'||role==='master')?`<label class="hbox"><input type="checkbox" id="f-ovr" ${prevOvr?'checked':''}><span><b>Admin override</b><small>Allow a different customer on this floor for this session</small></span></label>`:'');
+    else if(c.locks.length&&!(editBk&&editBk.override&&v.date===editBk.date&&v.slot===editBk.slot))av=`<div class="warn st-cancelled">${msgs.join('<br>')}</div>`+((role==='admin'||role==='master')?`<label class="hbox"><input type="checkbox" id="f-ovr" ${prevOvr?'checked':''}><span><b>Admin override</b><small>Allow a different customer on this floor for this session</small></span></label>`:'');
     else av=`<div class="warn st-paid">Available: ${esc(v.halls.map(id=>hallOf(id).name).join(', '))} · ${nice(v.date,{weekday:'long',day:'numeric',month:'long'})} · ${SLOTS[v.slot].name} (${SLOTS[v.slot].time})</div>`;
   }
   $('#f-avail').innerHTML=av;
@@ -913,8 +928,8 @@ function recalc(){
     <div><span>CGST 9%</span><span>${inr(t.cgst)}</span></div>
     <div><span>SGST 9%</span><span>${inr(t.sgst)}</span></div>
     <div class="tot"><span>Total payable</span><span>${inr(t.total)}</span></div>
-    <div><span>Advance now</span><span>${inr(v.adv)}</span></div>
-    <div class="bal"><span>Balance after advance</span><span>${inr(Math.max(0,t.total-v.adv))}</span></div></div>`;
+    ${editBk?`<div><span>Already paid</span><span>${inr(t.paid)}</span></div><div class="bal"><span>Balance</span><span>${inr(t.balance)}</span></div>`:`<div><span>Advance now</span><span>${inr(v.adv)}</span></div>
+    <div class="bal"><span>Balance after advance</span><span>${inr(Math.max(0,t.total-v.adv))}</span></div>`}</div>`;
 }
 async function saveBooking(){
   if(saving)return;
@@ -924,18 +939,31 @@ async function saveBooking(){
   if(!name)errs.push('Enter the customer name.');
   if(phone.length!==10)errs.push('Enter a 10-digit mobile number.');
   if(!v.date)errs.push('Choose a date.');
-  else if(v.date<T)errs.push('The date is in the past. Choose today or a later date.');
-  const ovr=!!(document.querySelector('#f-ovr')||{}).checked;
+  else if(v.date<T&&!editBk)errs.push('The date is in the past. Choose today or a later date.');
+  const ovr=!!(document.querySelector('#f-ovr')||{}).checked||!!(editBk&&editBk.override&&v.date===editBk.date&&v.slot===editBk.slot);
   if(v.halls.length&&v.date){
-    const c=checkAvail(v.halls,v.date,v.slot,phone);
+    const c=checkAvail(v.halls,v.date,v.slot,phone,editBk&&editBk.id);
     if(c.taken.length)errs.push('A selected hall is already booked for that session.');
     else if(c.locks.length&&!ovr)errs.push('Another customer already holds this floor in that session. Use the same customer, pick another session, or ask the admin to override.');
   }
-  const t=totals({lines:v.lines,extras:v.extras,discount:v.discount,payments:[]});
+  const t=totals({lines:v.lines,extras:v.extras,discount:v.discount,payments:editBk?editBk.payments:[]});
   if(v.adv>t.total)errs.push('Advance is more than the total payable.');
+  if(editBk&&t.total<t.paid)errs.push('The new total ('+inr(t.total)+') is less than the '+inr(t.paid)+' already received. Keep the total at or above the amount paid.');
   const mode=$('#f-mode').value,ref=$('#f-ref').value.trim();
   if(v.adv>0&&mode==='UPI'&&!ref)errs.push('Enter the UPI reference number for the advance.');
   if(errs.length){$('#f-err').innerHTML=`<div class="warn st-cancelled">${errs.map(esc).join('<br>')}</div>`;$('#f-err').scrollIntoView({block:'nearest'});return}
+  if(editBk){
+    const eb=editBk,old=clone(eb);
+    Object.assign(eb,{date:v.date,slot:v.slot,lines:v.lines,customer:{name,phone,addr:$('#f-addr').value.trim(),gstin:$('#f-gstin').value.trim().toUpperCase()},event:$('#f-event').value,guests:+$('#f-guests').value||0,extras:v.extras,extrasDesc:$('#f-xdesc').value.trim(),discount:v.discount,override:ovr});
+    (eb.history=eb.history||[]).push({d:T,by:perm().user,t:'Edited'});
+    const done=()=>{editBk=null;calMonth=new Date(parse(eb.date).getFullYear(),parse(eb.date).getMonth(),1);if(view==='calendar'||view==='dashboard')go(view);showBooking(eb.id);toast('Booking '+eb.id+' updated')};
+    if(typeof REAL!=='undefined'&&REAL){
+      saving=true;
+      strictSync().then(()=>{saving=false;done()}).catch(async e=>{saving=false;Object.keys(eb).forEach(k=>delete eb[k]);Object.assign(eb,old);try{await refresh(true)}catch(x){}
+        editBk=S.bookings.find(x=>x.id===old.id)||null;$('#f-err').innerHTML=`<div class="warn st-cancelled">${esc(friendly(e))}</div>`;recalc()});
+    }else{save();done()}
+    return;
+  }
   const b={id:'BK-'+pad(++S.seq.bk),inv:'INV/'+fyLabel()+'/'+pad(++S.seq.inv),date:v.date,slot:v.slot,lines:v.lines,
     customer:{name,phone,addr:$('#f-addr').value.trim(),gstin:$('#f-gstin').value.trim().toUpperCase()},event:$('#f-event').value,guests:+$('#f-guests').value||0,
     extras:v.extras,extrasDesc:$('#f-xdesc').value.trim(),discount:v.discount,payments:[],created:T,by:perm().user,notes:'',override:ovr};
@@ -956,6 +984,7 @@ function showBooking(id){
   <div class="mbody">
     ${b.cancelled?`<div class="warn st-cancelled">Cancelled on ${nice(b.cancelled.date)}. ${esc(b.cancelled.reason||'')} ${money?`Refund ${b.cancelled.pct}% of amount paid: ${inr(b.cancelled.refund)}.`:''}</div>`:''}
     ${b.override?`<div class="note">Booked with admin override on a floor already held by another customer.</div>`:''}
+    ${(b.history||[]).length?`<div class="note">Last edited ${nice(b.history[b.history.length-1].d)} by ${esc(b.history[b.history.length-1].by)}.</div>`:''}
     <div class="sect"><h3>Event</h3><div class="kv">
       <div><small>${b.lines.length>1?'Halls':'Hall'}</small><b>${esc(hallNames(b))}</b></div>
       <div><small>Date</small><b>${nice(b.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b></div>
@@ -984,6 +1013,7 @@ function showBooking(id){
     ${money?`<button class="btn" data-inv="${b.id}">GST invoice</button>`:''}
     <button class="btn" data-act="wa" data-id="${b.id}">WhatsApp message</button>
     <span class="sp"></span>
+    ${!b.cancelled&&p.book?`<button class="btn" data-act="editbk" data-id="${b.id}">Edit booking</button>`:''}
     ${!b.cancelled&&p.cancel?`<button class="btn danger" data-act="cancelbk" data-id="${b.id}">Cancel booking</button>`:''}
     ${!b.cancelled&&p.pay&&t.balance>0?`<button class="btn primary" data-act="addpay" data-id="${b.id}">Record payment</button>`:''}
   </div>`);
@@ -1875,6 +1905,7 @@ document.addEventListener('click',e=>{
   else if(a==='sttab'){staffTab=t.dataset.t;go('staff')}
   else if(a==='sttoday'){staffDate=T;go('staff')}
   else if(a==='addpay')payPanel(t.dataset.id);
+  else if(a==='editbk'){const b=S.bookings.find(x=>x.id===t.dataset.id);if(b&&perm().book&&!b.cancelled){closeModal();bookingForm(null,b)}}
   else if(a==='cancelbk')cancelPanel(t.dataset.id);
   else if(a==='wa')waPanel(t.dataset.id);
   else if(a==='clearact')$('#actArea').innerHTML='';
