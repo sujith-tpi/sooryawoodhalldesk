@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a hall</title>
+<meta name="theme-color" content="#0d6a61">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d2a29;--muted:#667572;--line:#e2ddd2;--accent:#0d6a61;--accent-ink:#fff;--free:#c9efcf;--freeink:#0f4d22;--busy:#e5e2da;--busyink:#7a766b;--err:#b42318;--errbg:#fde8e6}
+@media (prefers-color-scheme:dark){:root{--bg:#121917;--card:#1b2522;--ink:#e8efed;--muted:#9bb0ab;--line:#2d3b37;--accent:#3fb2a4;--accent-ink:#03201c;--free:#1f5a30;--freeink:#d6f5dc;--busy:#2b3532;--busyink:#8fa09b;--errbg:#3a1815}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:8px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 12px;border-radius:10px;font:inherit;font-weight:600}
+.tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}.bar b{flex:1;text-align:center}
+.nav{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:44px;height:40px;font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd{text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
+.d{border:2px solid transparent;background:var(--card);border-radius:9px;padding:2px;display:flex;flex-direction:column;gap:2px;min-height:72px;font:inherit;color:var(--ink)}
+.d.sel{border-color:var(--accent)}.d.past{opacity:.4}.d.out{visibility:hidden}
+.d .n{font-weight:800;font-size:13px;padding:0 3px;text-align:left}
+.h{flex:1;border-radius:5px;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;min-height:23px}
+.free{background:var(--free);color:var(--freeink)}.busy{background:var(--busy);color:var(--busyink)}
+.key{display:flex;gap:8px;font-size:13px;font-weight:700;margin:8px 0}.key span{padding:3px 10px;border-radius:999px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.opt{flex:1;min-width:130px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-weight:700;text-align:left}
+.opt small{display:block;font-weight:400;color:var(--muted)}.opt.on{border-color:var(--accent);background:var(--free);color:var(--freeink)}.opt:disabled{opacity:.45}
+label.f{display:block;margin:10px 0}label.f span{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}.chk input{width:auto}
+.btn{width:100%;border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:800;padding:14px;border-radius:12px;margin-top:8px}
+.btn:disabled{opacity:.5}
+.err{background:var(--errbg);color:var(--err);border-radius:10px;padding:10px;margin:10px 0;font-weight:600}
+.ok{text-align:center;padding:10px}.ok .tick{font-size:48px}
+.hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="biz">Book a hall</h1>
+  <div class="muted">Choose a hall and a date, then send your request. We will reply on WhatsApp.</div>
+  <div id="app"><p class="muted">Loading…</p></div>
+</div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const CFG=window.HALLDESK_CONFIG||{};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const TODAY=new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),T=ymd(TODAY);
+const SLOTS={M:['Morning','6:00 AM – 3:00 PM'],N:['Night','4:00 PM – 11:30 PM'],F:['Full day & night','6:00 AM – 11:30 PM']};
+const ovl=(a,b)=>a==='F'||b==='F'||a===b;
+let sb=null,halls=[],hall='',month=new Date(TODAY.getFullYear(),TODAY.getMonth(),1),booked={},sel=null,slot=null,extra=new Set(),loadedMonths={};
+
+function fatal(t){$('#app').innerHTML='<div class="err">'+esc(t)+'</div>'}
+async function init(){
+  if(!(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase))return fatal('Online booking is not switched on yet. Please call us.');
+  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const r=await sb.rpc('public_info');
+  if(r.error||!r.data)return fatal('Could not load. Please try again in a minute.');
+  halls=r.data.halls||[];hall=halls[0]&&halls[0].id;
+  $('#biz').textContent=r.data.name||'Book a hall';document.title='Book a hall · '+(r.data.name||'');
+  await loadMonth(month);draw();
+}
+async function loadMonth(m){
+  const k=ymd(m);if(loadedMonths[k])return;
+  const from=new Date(m.getFullYear(),m.getMonth(),1),to=new Date(m.getFullYear(),m.getMonth()+1,0);
+  const r=await sb.rpc('public_booked',{d_from:ymd(from),d_to:ymd(to)});
+  if(r.error)return;loadedMonths[k]=1;
+  (r.data||[]).forEach(x=>{(booked[x.d]=booked[x.d]||[]).push({hall:x.hall,slot:x.slot})});
+}
+const hallOf=id=>halls.find(h=>h.id===id)||{id,name:id,grp:''};
+// free if no booking in the same hall OR same floor (another customer may hold the floor) overlaps this session
+function freeFor(hid,ds,s){
+  const g=hallOf(hid).grp;
+  return !(booked[ds]||[]).some(b=>ovl(b.slot,s)&&(b.hall===hid||hallOf(b.hall).grp===g));
+}
+function draw(){
+  const y=month.getFullYear(),m=month.getMonth(),days=new Date(y,m+1,0).getDate(),off=new Date(y,m,1).getDay();
+  const maxM=new Date(TODAY.getFullYear(),TODAY.getMonth()+23,1);
+  let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="wd">'+d+'</div>').join('');
+  for(let i=0;i<off;i++)cells+='<div class="d out"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=ymd(new Date(y,m,d)),past=ds<T;
+    const fm=freeFor(hall,ds,'M'),fn=freeFor(hall,ds,'N');
+    cells+='<button class="d'+(past?' past':'')+(ds===sel?' sel':'')+'" '+(past?'disabled':'data-d="'+ds+'"')+'><span class="n">'+d+'</span><span class="h '+(fm?'free':'busy')+'">Morning</span><span class="h '+(fn?'free':'busy')+'">Night</span></button>';
+  }
+  let pick='';
+  if(sel){
+    const o=['M','N','F'].map(s=>{const ok=freeFor(hall,sel,s);return'<button class="opt'+(slot===s?' on':'')+'" '+(ok?'data-s="'+s+'"':'disabled')+'>'+SLOTS[s][0]+'<small>'+SLOTS[s][1]+(ok?'':' · not available')+'</small></button>'}).join('');
+    pick='<div class="card"><h2>'+new Date(sel+'T00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</h2><div class="opts">'+o+'</div>';
+    if(slot){
+      const others=halls.filter(h=>h.id!==hall&&freeFor(h.id,sel,slot));
+      pick+='<div class="muted" style="margin-top:6px">Hall: <b>'+esc(hallOf(hall).name)+'</b>'+(others.length?'. Need more halls on this date and session? Tick them:':'')+'</div>'+others.map(h=>'<label class="chk"><input type="checkbox" data-x="'+h.id+'" '+(extra.has(h.id)?'checked':'')+'><span><b>'+esc(h.name)+'</b> <span class="muted">· '+h.seats+' seats</span></span></label>').join('');
+      pick+=form();
+    }
+    pick+='</div>';
+  }
+  $('#app').innerHTML='<div class="card"><h2>1. Choose a hall</h2><div class="tabs">'+halls.map(h=>'<button class="'+(h.id===hall?'on':'')+'" data-h="'+h.id+'">'+esc(h.name)+'</button>').join('')+'</div><div class="muted" style="margin-top:6px">'+hallOf(hall).seats+' seats</div></div>'+
+   '<div class="card"><h2>2. Choose a date</h2><div class="bar"><button class="nav" id="pv" '+(month<=new Date(TODAY.getFullYear(),TODAY.getMonth(),1)?'disabled':'')+'>‹</button><b>'+month.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</b><button class="nav" id="nx" '+(month>=maxM?'disabled':'')+'>›</button></div>'+
+   '<div class="key"><span class="free">Free</span><span class="busy">Not available</span></div><div class="grid">'+cells+'</div></div>'+pick;
+}
+function form(){return'<h2 style="margin-top:14px">3. Your details</h2><form id="rf" novalidate>'+
+ '<label class="f"><span>Your name *</span><input id="nm" maxlength="60" autocomplete="name"></label>'+
+ '<label class="f"><span>Mobile number (WhatsApp) *</span><input id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="tel"></label>'+
+ '<label class="f"><span>Event</span><select id="ev">'+['Wedding','Reception','Engagement','Birthday party','Annual day','Meeting','Conference','Seminar','Workshop','Get-together','Other'].map(e=>'<option>'+e+'</option>').join('')+'</select></label>'+
+ '<label class="f"><span>Expected guests</span><input id="gs" type="number" min="1" max="5000"></label>'+
+ '<label class="f"><span>Message (optional)</span><textarea id="ms" rows="2" maxlength="300"></textarea></label>'+
+ '<div class="hp" aria-hidden="true"><label>Leave empty<input id="hp" tabindex="-1" autocomplete="off"></label></div>'+
+ '<div id="fe"></div><button class="btn" type="submit" id="sb">Send booking request</button><p class="muted" style="font-size:13px">This is a request, not a confirmed booking. We will accept or reject it and message you on WhatsApp.</p></form>'}
+const MSG={TAKEN:'Sorry, that hall is no longer available for this session. Please choose another.',TOO_MANY:'You already have 3 requests waiting. Please wait for our reply.',BAD_NAME:'Please enter your name.',BAD_PHONE:'Please enter a 10-digit mobile number.',BAD_DATE:'Please choose a valid date.',BAD_SLOT:'Please choose a session.',BAD_HALL:'Please choose a hall.',BUSY:'We are receiving many requests. Please try again later or call us.'};
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-h],[data-d],[data-s],#pv,#nx');if(!t)return;
+  if(t.dataset.h){hall=t.dataset.h;sel=null;slot=null;extra=new Set();draw();return}
+  if(t.dataset.d){sel=t.dataset.d;slot=null;extra=new Set();draw();setTimeout(()=>{const c=document.querySelectorAll('.card');c[c.length-1].scrollIntoView({behavior:'smooth',block:'nearest'})},30);return}
+  if(t.dataset.s){slot=t.dataset.s;extra=new Set();draw();return}
+  if(t.id==='pv'||t.id==='nx'){month=new Date(month.getFullYear(),month.getMonth()+(t.id==='pv'?-1:1),1);sel=null;slot=null;await loadMonth(month);draw()}
+});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.x){e.target.checked?extra.add(e.target.dataset.x):extra.delete(e.target.dataset.x)}});
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='rf')return;e.preventDefault();
+  const name=$('#nm').value.trim(),phone=$('#ph').value.replace(/\D/g,'');
+  const fe=t=>{$('#fe').innerHTML='<div class="err">'+esc(t)+'</div>'};
+  if(name.length<2)return fe(MSG.BAD_NAME);if(phone.length!==10)return fe(MSG.BAD_PHONE);
+  const btn=$('#sb');btn.disabled=true;btn.textContent='Sending…';
+  const r=await sb.rpc('submit_request',{p_name:name,p_phone:phone,p_event:$('#ev').value,p_guests:+$('#gs').value||0,p_msg:$('#ms').value.trim(),p_halls:[hall,...extra],p_date:sel,p_slot:slot,p_hp:$('#hp').value});
+  if(r.error){btn.disabled=false;btn.textContent='Send booking request';
+    const k=Object.keys(MSG).find(k=>(r.error.message||'').includes(k));fe(k?MSG[k]:'Could not send. Please try again.');
+    if(k==='TAKEN'){loadedMonths={};booked={};await loadMonth(month)}return}
+  $('#app').innerHTML='<div class="card ok"><div class="tick">✅</div><h2>Request sent</h2><p>Your reference number is <b>'+esc(r.data)+'</b>.</p><p class="muted">We will accept or reject your request and send you a WhatsApp message on <b>'+esc(phone)+'</b>.</p></div>';
+});
+init();
+</script>
+</body>
+</html>

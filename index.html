@@ -335,6 +335,21 @@ table.mg{border-collapse:separate;border-spacing:0;width:100%;min-width:calc(56p
 input[type=file]{width:100%;padding:7px;border:1px dashed var(--line);border-radius:8px;background:var(--surface)}
 .roles{grid-template-columns:1fr 1fr}
 @media print{body.pm #app,body.pm #login{display:none!important}body.pm #modal{position:static!important;display:block!important;background:#fff!important;overflow:visible!important;padding:0!important}body.pm .mbox{box-shadow:none!important;max-width:none!important;border-radius:0!important}body.pm .mfoot,body.pm .x,body.pm .note{display:none!important}#login,header,.topbar,nav,#nav,.tabs,.btn,button,#toast,.acts{display:none!important}body{background:#fff}.stack{display:block}}
+
+.nbadge{margin-left:auto;background:#d97706;color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:1px 7px;min-width:20px;text-align:center}
+.hc-g{background:#c9efcf;color:#0f4d22}.hc-y{background:#fde68a;color:#5b3a00}.hc-o{background:#fdba74;color:#6b2a05}.hc-na{background:#d9dde3;color:#475569}
+.hcgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.hcgrid .wd{text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding:2px 0}
+.hcd{border:2px solid transparent;border-radius:9px;background:var(--surface);padding:3px;display:flex;flex-direction:column;gap:2px;min-height:76px;text-align:left}
+.hcd.sel{border-color:var(--accent)}.hcd.tod .dn{color:var(--accent);text-decoration:underline}.hcd.past{opacity:.5}
+.hcd .dn{font-weight:800;font-size:13px;padding:0 3px}
+.hcd .hh{flex:1;border-radius:5px;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;min-height:24px}
+.hcd.out{visibility:hidden}
+.hckey{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:12.5px;font-weight:700}
+.hckey span{padding:3px 10px;border-radius:999px}
+.paybtns{display:flex;gap:8px;flex-wrap:wrap}
+.reqc{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--surface)}
+.reqc .acts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 </style>
 
 </head>
@@ -409,18 +424,20 @@ const DEFAULT_PRICES={uma:{M:45000,N:40000,F:75000},thejas:{M:32000,N:28000,F:52
 const DEFAULT_CO={name:'Your Convention Centre',addr:'Main Road, Your Town – 000 000',gstin:'29ABCDE1234F1Z5',phone:'+91 00000 00000'};
 const GST=18;
 const ROLES={
- master:{label:'Master',user:'Master (owner)',nav:['dashboard','calendar','payments','staff','stock','gatepass','reports','settings','master'],book:true,pay:true,cancel:true,raise:true,inspect:true,order:true,apr:['sup','pm','dir','pd'],master:true},
- admin:{label:'Admin',user:'Admin',nav:['dashboard','calendar','payments','staff','stock','gatepass','reports','settings'],book:true,pay:true,cancel:true,raise:true,inspect:true,order:true,apr:['sup','pm','dir','pd']},
- projdir:{label:'Project Director',user:'Project Director',nav:['dashboard','calendar','payments','stock','gatepass','reports'],book:false,pay:false,cancel:false,apr:['pd']},
- director:{label:'Director',user:'Director',nav:['dashboard','calendar','payments','stock','reports'],book:false,pay:false,cancel:false,apr:['dir']},
- purchase:{label:'Purchase Manager',user:'Purchase Manager',nav:['dashboard','calendar','stock','gatepass','reports'],book:false,pay:false,cancel:false,noMoney:true,raise:true,order:true,apr:['pm']},
- manager:{label:'Manager',user:'Manager',nav:['dashboard','calendar','payments','staff','stock','gatepass','reports'],book:true,pay:true,cancel:true,raise:true},
- supervisor:{label:'Service Supervisor',user:'Service Supervisor',nav:['dashboard','calendar','staff','stock','gatepass'],book:false,pay:false,cancel:false,noMoney:true,raise:true,inspect:true,apr:['sup']},
- staff:{label:'Staff',user:'Staff',nav:['dashboard','calendar','staff','stock','gatepass'],book:false,pay:false,cancel:false,noMoney:true,raise:true}
+ master:{label:'Master',user:'Master (owner)',nav:['dashboard','calendar','hallcal','requests','payments','staff','stock','gatepass','reports','settings','master'],book:true,pay:true,cancel:true,raise:true,inspect:true,order:true,apr:['sup','pm','dir','pd'],master:true},
+ admin:{label:'Admin',user:'Admin',nav:['dashboard','calendar','hallcal','requests','payments','staff','stock','gatepass','reports','settings'],book:true,pay:true,cancel:true,raise:true,inspect:true,order:true,apr:['sup','pm','dir','pd']},
+ projdir:{label:'Project Director',user:'Project Director',nav:['dashboard','calendar','hallcal','payments','stock','gatepass','reports'],book:false,pay:false,cancel:false,apr:['pd']},
+ director:{label:'Director',user:'Director',nav:['dashboard','calendar','hallcal','payments','stock','reports'],book:false,pay:false,cancel:false,apr:['dir']},
+ purchase:{label:'Purchase Manager',user:'Purchase Manager',nav:['dashboard','calendar','hallcal','stock','gatepass','reports'],book:false,pay:false,cancel:false,noMoney:true,raise:true,order:true,apr:['pm']},
+ manager:{label:'Manager',user:'Manager',nav:['dashboard','calendar','hallcal','requests','payments','staff','stock','gatepass','reports'],book:true,pay:true,cancel:true,raise:true},
+ supervisor:{label:'Service Supervisor',user:'Service Supervisor',nav:['dashboard','calendar','hallcal','staff','stock','gatepass'],book:false,pay:false,cancel:false,noMoney:true,raise:true,inspect:true,apr:['sup']},
+ staff:{label:'Staff',user:'Staff',nav:['dashboard','calendar','hallcal','staff','stock','gatepass'],book:false,pay:false,cancel:false,noMoney:true,raise:true}
 };
 const ICON={
  master:'<path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
  dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+ hallcal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M12 12v6M8 15h8"/>',
+ requests:'<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
  payments:'<path d="M7 5h10M7 9h10M7 5c5 0 5 8 0 8l7 7"/>',
  staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/>',
@@ -576,6 +593,7 @@ function seed(){
    {no:'GP-0003',type:'Returnable',items:'Ahuja 2000 W amplifier (SND-02)',to:'Melody Sounds',vehicle:'Two-wheeler',purpose:'Repair',date:ymd(addDays(TODAY,-12)),ret:ymd(addDays(TODAY,-2)),status:'Returned',by:'Sudheesh R'}
   ];
   s.seq.gp=3;
+  s.onreq=demoReqs();
   return s;
 }
 const BASE_HALLS=HALLS.map(h=>({id:h.id,name:h.name,seats:h.seats}));
@@ -591,9 +609,12 @@ function totals(b){
   const paid=(b.payments||[]).reduce((s,p)=>s+p.amount,0);
   return{taxable,gst,cgst:gst/2,sgst:gst/2,total,paid,balance:Math.max(0,total-paid)};
 }
-function status(b){if(b.cancelled)return'cancelled';const t=totals(b);if(t.paid>=t.total)return'paid';if(t.paid>0)return'confirmed';return'tentative'}
+const SIMPLE=()=>!!(S&&S.modules&&S.modules.simple);
+function status(b){if(b.cancelled)return'cancelled';if(SIMPLE()&&b.pay)return b.pay==='paid'?'paid':b.pay==='advance'?'confirmed':'tentative';const t=totals(b);if(t.paid>=t.total)return'paid';if(t.paid>0)return'confirmed';return'tentative'}
 const ST_LABEL={tentative:'Tentative',confirmed:'Advance paid',paid:'Fully paid',cancelled:'Cancelled'};
-const pill=st=>`<span class="pill st-${st}">${ST_LABEL[st]}</span>`;
+const ST_SIMPLE={tentative:'Pending',confirmed:'Advance received',paid:'Payment received',cancelled:'Cancelled'};
+const stLabel=st=>SIMPLE()?ST_SIMPLE[st]:ST_LABEL[st];
+const pill=st=>`<span class="pill st-${st}">${stLabel(st)}</span>`;
 const active=()=>S.bookings.filter(b=>!b.cancelled);
 
 /* Availability rules.
@@ -675,23 +696,24 @@ function showSlide(i){
 /* ================= APP SHELL ================= */
 let masterReal=false,role='admin',view='dashboard',calMonth=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
 const perm=()=>ROLES[role];
-const VIEWS={dashboard:['Dashboard',renderDash],calendar:['Booking',renderCalendar],payments:['Payment & invoice',renderPayments],staff:['On-duty staff',renderStaff],stock:['Stock & approvals',renderStock],gatepass:['Gate pass',renderGate],reports:['Reports',renderReports],settings:['Settings',renderSettings],master:['Master console',renderMaster]};
+const VIEWS={dashboard:['Dashboard',renderDash],calendar:['Booking',renderCalendar],hallcal:['Hall calendar',renderHallCal],requests:['Online requests',renderRequests],payments:['Payment & invoice',renderPayments],staff:['On-duty staff',renderStaff],stock:['Stock & approvals',renderStock],gatepass:['Gate pass',renderGate],reports:['Reports',renderReports],settings:['Settings',renderSettings],master:['Master console',renderMaster]};
 function login(r){
   role=r;$('#login').hidden=true;$('#app').hidden=false;
   const p=perm();$('#whoName').textContent=(REAL&&ME.name)||p.user;$('#whoRole').textContent=(masterReal&&r!=='master'?'Checking as '+p.label:p.label)+(REAL?'':' · demo login');$('#whoAv').textContent=p.label[0];
-  const navItems=p.nav.filter(v=>masterReal&&r==='master'||['dashboard','calendar','settings','master'].includes(v)||(S.modules||{})[v]!==false);
+  const navItems=p.nav.filter(v=>masterReal&&r==='master'||['dashboard','calendar','hallcal','requests','settings','master'].includes(v)||(S.modules||{})[v]!==false).filter(v=>!(v==='payments'&&SIMPLE()));
   if(!navItems.includes('master'))p.navNow=navItems;else p.navNow=navItems;
   $('#coName').textContent=S.co.name;
-  $('#nav').innerHTML=navItems.map(v=>`<button data-nav="${v}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>${VIEWS[v][0]}</button>`).join('')+
+  $('#nav').innerHTML=navItems.map(v=>`<button data-nav="${v}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>${VIEWS[v][0]}${v==='requests'?'<span class="nbadge" id="reqBadge" hidden></span>':''}</button>`).join('')+
     `<div class="foot">${masterReal&&r!=='master'?'<button class="btn sm primary" data-viewas="master">← Back to Master</button><br><br>':''}${REAL?'Signed in as '+esc(ME.email)+'<br>Data is saved online.<br>':'Prototype data is saved in this browser only.<br>'}${(r==='master'||REAL)?'':'<button class="btn sm" style="margin-top:8px" data-act="reset">Reset demo data</button>'}</div>`;
   go('dashboard');
 }
+function navBadge(){const el=$('#reqBadge');if(!el)return;const n=(S.onreq||[]).filter(r=>r.status==='pending').length;el.textContent=n;el.hidden=!n}
 function go(v){
   if(!(perm().navNow||perm().nav).includes(v))v='dashboard';view=v;
   document.querySelectorAll('#nav [data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===v));
   $('#main').innerHTML=VIEWS[v][1]();
   if(REAL&&v==='settings')loadUsers();
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);navBadge();
   if(v==='calendar')scrollToToday();
 }
 
@@ -706,7 +728,7 @@ function hallSlots(hid,date){
   if(a.k==='na'&&c.k==='na'&&a.b===c.b)return[{k:'na',b:a.b,lab:SLOTS[a.b.slot].short}];
   return[a,c];
 }
-const payTxt=b=>{const t=totals(b);return t.balance<=0?'Paid':'Due '+inrK(t.balance)};
+const payTxt=b=>{if(SIMPLE())return stLabel(status(b));const t=totals(b);return t.balance<=0?'Paid':'Due '+inrK(t.balance)};
 function bookChip(x){const b=x.b,st=status(b);return`<button class="chip st-${st}" data-open="${b.id}" title="${esc(b.customer.name)} · ${esc(b.event)} · ${esc(hallNames(b))}"><span class="r1"><span class="slt">${x.lab}</span><span class="nm">${esc(b.customer.name)}</span></span><span class="pay">${payTxt(b)}</span></button>`}
 function naLine(x){return`<button class="na" data-open="${x.b.id}" title="Not available: ${esc(x.b.customer.name)} has booked ${esc(hallNames(x.b))} on this floor"><span class="slt">${x.lab}</span><span class="nm">NA · ${esc(x.b.customer.name)}</span></button>`}
 function freeLine(x,hid,date){
@@ -737,7 +759,11 @@ function renderDash(){
   const daysIn=new Date(TODAY.getFullYear(),TODAY.getMonth()+1,0).getDate();
   const used=month.reduce((s,b)=>s+b.lines.length*(b.slot==='F'?2:1),0);const occ=Math.round(used/(daysIn*2*HALLS.length)*100);
   const greet=new Date().getHours()<12?'Good morning':new Date().getHours()<17?'Good afternoon':'Good evening';
-  const kpis=p.noMoney?`
+  const SM=SIMPLE();const kpis=SM?`
+    <div class="kpi"><div class="label">Events today</div><div class="v num">${todays.length}</div><div class="d">across ${hallsToday} halls</div></div>
+    <div class="kpi"><div class="label">Pending (no advance)</div><div class="v num" style="color:var(--gold)">${tentative.length}</div><div class="d">upcoming bookings</div></div>
+    <div class="kpi"><div class="label">Advance received</div><div class="v num">${upcoming.filter(b=>status(b)==='confirmed').length}</div><div class="d">upcoming bookings</div></div>
+    <div class="kpi"><div class="label">Payment received</div><div class="v num">${upcoming.filter(b=>status(b)==='paid').length}</div><div class="d">upcoming bookings</div></div>`:p.noMoney?`
     <div class="kpi"><div class="label">Events today</div><div class="v num">${todays.length}</div><div class="d">across ${hallsToday} halls</div></div>
     <div class="kpi"><div class="label">Next 7 days</div><div class="v num">${upcoming.filter(b=>b.date<=ymd(addDays(TODAY,7))).length}</div><div class="d">events to prepare</div></div>
     <div class="kpi"><div class="label">Staff on duty</div><div class="v num">${staffList().filter(s=>{const a=attOf(s.id,T);return a&&a.status==='On duty'}).length}</div><div class="d">of ${staffList().length} staff</div></div>
@@ -751,10 +777,11 @@ function renderDash(){
   const up=upcoming.filter(b=>b.date>T).slice(0,7).map(b=>{const d=parse(b.date);const t=totals(b);return`<button class="row linkrow" data-open="${b.id}">
     <div class="datebox"><b class="num">${d.getDate()}</b><small>${d.toLocaleDateString('en-IN',{month:'short'})}</small></div>
     <div class="grow"><div class="t">${esc(b.customer.name)}</div><div class="s">${esc(hallNames(b))} · ${SLOTS[b.slot].short} · ${esc(b.event)}</div></div>
-    ${p.noMoney?'':`<div style="text-align:right">${pill(status(b))}<div class="s num" style="margin-top:3px">${t.balance?inr(t.balance)+' due':'Settled'}</div></div>`}</button>`}).join('');
+    ${SM?`<div style="text-align:right">${pill(status(b))}</div>`:p.noMoney?'':`<div style="text-align:right">${pill(status(b))}<div class="s num" style="margin-top:3px">${t.balance?inr(t.balance)+' due':'Settled'}</div></div>`}</button>`}).join('');
   const lowStock=S.consum.filter(c=>c[2]<c[3]);
   const alerts=[
     ...myActionRows(),
+    ...reqAlerts(),
     ...(p.noMoney?[]:tentative.slice(0,3).map(b=>`<div class="row"><span class="pill st-tentative">Tentative</span><div class="grow"><div class="t" style="font-weight:600">${esc(b.customer.name)} has not paid an advance</div><div class="s">${esc(hallNames(b))} · ${nice(b.date)}</div></div><button class="btn sm" data-open="${b.id}">Open</button></div>`)),
     ...eqLines().filter(l=>eqBad(l)>0).slice(0,6).map(l=>`<div class="row"><span class="pill st-cancelled">${l.notWorking+l.nonrep?l.notWorking+l.nonrep+' not working':l.repair+' in repair'}</span><div class="grow"><div class="t" style="font-weight:600">${esc(eqTitle(l))}</div><div class="s">${esc(placeName(l.loc))} · ${esc(l.cat)}</div></div></div>`),
     ...lowStock.map(c=>`<div class="row"><span class="pill st-gold">Low stock</span><div class="grow"><div class="t" style="font-weight:600">${esc(c[0])}</div><div class="s num">${c[2]} ${c[4]} left · minimum ${c[3]}</div></div></div>`)
@@ -823,9 +850,9 @@ function scrollToToday(){
 function openModal(html,wide){$('#mbox').innerHTML=html;$('#mbox').style.maxWidth=wide?'880px':'760px';$('#modal').hidden=false;document.body.style.overflow='hidden';$('#modal').scrollTop=0}
 function closeModal(){$('#modal').hidden=true;document.body.style.overflow=''}
 const sel=()=>[...document.querySelectorAll('[name=fh]:checked')].map(x=>x.value);
-let editBk=null;
-function bookingForm(pre,eb){
-  editBk=eb||null;
+let editBk=null,reqFrom=null;
+function bookingForm(pre,eb,rf){
+  editBk=eb||null;reqFrom=rf||null;
   const [hall,date,slot]=eb?[eb.lines[0].hall,eb.date,eb.slot]:(pre||'||').split('|');
   const h=hall||'uma',sl=slot||'M',dt=date||T;
   const box=x=>`<label class="hbox"><input type="checkbox" name="fh" value="${x.id}" ${(eb?eb.lines.some(l=>l.hall===x.id):x.id===h)?'checked':''}><span><b>${esc(x.name)}</b><small>${x.seats} seats</small></span></label>`;
@@ -857,7 +884,8 @@ function bookingForm(pre,eb){
         <label class="field"><span>Expected guests</span><input type="number" id="f-guests" min="1" placeholder="e.g. 500"></label>
       </div>
     </div>
-    <div class="sect"><h3>Charges</h3>
+    <div class="sect" id="f-paysel" ${SIMPLE()?'':'hidden'}><h3>Payment status</h3><label class="field"><span>Status</span><select id="f-pay"><option value="pending">Pending (advance not received)</option><option value="advance">Advance received</option><option value="paid">Payment received</option></select></label></div>
+    <div class="sect" ${SIMPLE()?'hidden':''}><h3>Charges</h3>
       <div class="grid3" id="f-rents"></div>
       <div class="grid2">
         <label class="field"><span>Extra charges (₹)</span><input type="number" id="f-extras" min="0" value="0"></label>
@@ -865,7 +893,7 @@ function bookingForm(pre,eb){
       </div>
       <label class="field"><span>Extra charges for</span><input type="text" id="f-xdesc" placeholder="e.g. Generator, decoration, extra hours"></label>
     </div>
-    <div class="sect" id="f-advsect"><h3>Advance received</h3>
+    <div class="sect" id="f-advsect" ${SIMPLE()?'hidden':''}><h3>Advance received</h3>
       <div class="grid3">
         <label class="field"><span>Amount (₹)</span><input type="number" id="f-adv" min="0" value="0"></label>
         <label class="field"><span>Mode</span><select id="f-mode"><option>Cash</option><option>UPI</option></select></label>
@@ -873,24 +901,26 @@ function bookingForm(pre,eb){
       </div>
       <div class="note">No advance keeps the booking as <b>Tentative</b>. Any advance marks it <b>Advance paid</b> and a receipt is created.</div>
     </div>
-    <div id="f-sum"></div>
+    <div id="f-sum" ${SIMPLE()?'hidden':''}></div>
     <div id="f-err"></div>
   </div>
   <div class="mfoot"><button type="button" class="btn" data-act="close">Cancel</button><span class="sp"></span><button type="submit" class="btn primary">${eb?'Save changes':'Save booking'}</button></div>
   </form>`);
   if(eb){
     $('#f-name').value=eb.customer.name;$('#f-phone').value=eb.customer.phone;$('#f-addr').value=eb.customer.addr||'';$('#f-gstin').value=eb.customer.gstin||'';
+    if(SIMPLE())$('#f-pay').value=status(eb)==='paid'?'paid':status(eb)==='confirmed'?'advance':'pending';
     $('#f-event').value=eb.event;$('#f-guests').value=eb.guests||'';$('#f-extras').value=eb.extras||0;$('#f-disc').value=eb.discount||0;$('#f-xdesc').value=eb.extrasDesc||'';
     const pd=eb.payments.reduce((a,x)=>a+x.amount,0);
-    $('#f-advsect').innerHTML=`<h3>Payments</h3><div class="note">Already received: <b>${inr(pd)}</b>. Receipts stay as they are. To record more money, use <b>Record payment</b> in the booking details.</div><input type="hidden" id="f-adv" value="0"><input type="hidden" id="f-mode" value="Cash"><input type="hidden" id="f-ref" value="">`;
-    $('#f-advsect').insertAdjacentHTML('beforebegin','<div class="note">The invoice number stays the same. Amounts on the invoice follow the changes you make here.</div>');
+    if(!SIMPLE())$('#f-advsect').innerHTML=`<h3>Payments</h3><div class="note">Already received: <b>${inr(pd)}</b>. Receipts stay as they are. To record more money, use <b>Record payment</b> in the booking details.</div><input type="hidden" id="f-adv" value="0"><input type="hidden" id="f-mode" value="Cash"><input type="hidden" id="f-ref" value="">`;
+    if(!SIMPLE())$('#f-advsect').insertAdjacentHTML('beforebegin','<div class="note">The invoice number stays the same. Amounts on the invoice follow the changes you make here.</div>');
   }
+  if(!eb&&reqFrom){const r=reqs().find(x=>x.id===reqFrom);if(r){document.querySelectorAll('[name=fh]').forEach(c=>c.checked=r.halls.includes(c.value));$('#f-name').value=r.name;$('#f-phone').value=r.phone;if([...$('#f-event').options].some(o=>o.value===r.event))$('#f-event').value=r.event;$('#f-guests').value=r.guests||'';$('#f-avail').insertAdjacentHTML('beforebegin',`<div class="note">From online request <b>${esc(r.id)}</b>${r.msg?' · customer message: “'+esc(r.msg)+'”':''}</div>`)}}
   setRents();recalc();
   const f=$('#bkForm');
   const upd=e=>{const t=e.target;if(t.name==='fh'||t.id==='f-slot')setRents();if(t.id==='f-mode')$('#f-ref').disabled=t.value!=='UPI';recalc()};
   f.addEventListener('input',upd);f.addEventListener('change',upd);
   f.addEventListener('submit',e=>{e.preventDefault();saveBooking()});
-  setTimeout(()=>$('#f-name').focus(),50);
+  setTimeout(()=>{const n=$('#f-name');if(n)n.focus()},50);
 }
 function rentFor(id,s){
   const cur=document.querySelector('#rent-'+id);if(cur&&cur.dataset.s===s)return cur.value;
@@ -950,12 +980,13 @@ async function saveBooking(){
   if(v.adv>t.total)errs.push('Advance is more than the total payable.');
   if(editBk&&t.total<t.paid)errs.push('The new total ('+inr(t.total)+') is less than the '+inr(t.paid)+' already received. Keep the total at or above the amount paid.');
   const mode=$('#f-mode').value,ref=$('#f-ref').value.trim();
-  if(v.adv>0&&mode==='UPI'&&!ref)errs.push('Enter the UPI reference number for the advance.');
+  if(!SIMPLE()&&v.adv>0&&mode==='UPI'&&!ref)errs.push('Enter the UPI reference number for the advance.');
   if(errs.length){$('#f-err').innerHTML=`<div class="warn st-cancelled">${errs.map(esc).join('<br>')}</div>`;$('#f-err').scrollIntoView({block:'nearest'});return}
   if(editBk){
     if(!canEditBk(editBk)){$('#f-err').innerHTML='<div class="warn st-cancelled">You do not have permission to edit this booking.</div>';return}
     const eb=editBk,old=clone(eb);
     Object.assign(eb,{date:v.date,slot:v.slot,lines:v.lines,customer:{name,phone,addr:$('#f-addr').value.trim(),gstin:$('#f-gstin').value.trim().toUpperCase()},event:$('#f-event').value,guests:+$('#f-guests').value||0,extras:v.extras,extrasDesc:$('#f-xdesc').value.trim(),discount:v.discount,override:ovr});
+    if(SIMPLE())eb.pay=$('#f-pay').value;
     (eb.history=eb.history||[]).push({d:T,by:perm().user,t:'Edited'});
     const done=()=>{editBk=null;calMonth=new Date(parse(eb.date).getFullYear(),parse(eb.date).getMonth(),1);if(view==='calendar'||view==='dashboard')go(view);showBooking(eb.id);toast('Booking '+eb.id+' updated')};
     if(typeof REAL!=='undefined'&&REAL){
@@ -965,12 +996,14 @@ async function saveBooking(){
     }else{save();done()}
     return;
   }
-  const b={id:'BK-'+pad(++S.seq.bk),inv:'INV/'+fyLabel()+'/'+pad(++S.seq.inv),date:v.date,slot:v.slot,lines:v.lines,
+  const b={id:'BK-'+pad(++S.seq.bk),inv:SIMPLE()?'':'INV/'+fyLabel()+'/'+pad(++S.seq.inv),date:v.date,slot:v.slot,lines:v.lines,
     customer:{name,phone,addr:$('#f-addr').value.trim(),gstin:$('#f-gstin').value.trim().toUpperCase()},event:$('#f-event').value,guests:+$('#f-guests').value||0,
     extras:v.extras,extrasDesc:$('#f-xdesc').value.trim(),discount:v.discount,payments:[],created:T,by:perm().user,notes:'',override:ovr};
-  if(v.adv>0)b.payments.push({rc:'RC-'+pad(++S.seq.rc),date:T,amount:v.adv,mode,ref:mode==='UPI'?ref:'',note:'Advance'});
+  if(SIMPLE())b.pay=$('#f-pay').value;
+  if(!SIMPLE()&&v.adv>0)b.payments.push({rc:'RC-'+pad(++S.seq.rc),date:T,amount:v.adv,mode,ref:mode==='UPI'?ref:'',note:'Advance'});
   S.bookings.push(b);
   if(REAL){saving=true;try{await strictSync()}catch(e){S.bookings=S.bookings.filter(x=>x!==b);try{await refresh(true)}catch(x){}saving=false;$('#f-err').innerHTML=`<div class="warn st-cancelled">${esc(friendly(e))}</div>`;recalc();return}saving=false}else save();
+  if(reqFrom)markReqAccepted(b);
   calMonth=new Date(parse(b.date).getFullYear(),parse(b.date).getMonth(),1);
   if(view==='calendar'||view==='dashboard')go(view);
   showBooking(b.id);toast(`Booking ${b.id} saved`);
@@ -1088,11 +1121,11 @@ function delLogHtml(){
 /* ================= BOOKING DETAILS ================= */
 function showBooking(id){
   const b=S.bookings.find(x=>x.id===id);if(!b)return;const p=perm();const t=totals(b);const st=status(b);
-  const money=!p.noMoney;
+  const money=!p.noMoney&&!SIMPLE();const SM=SIMPLE();
   const pays=b.payments.length?`<div class="tbl-wrap"><table class="tbl num"><thead><tr><th>Receipt</th><th>Date</th><th>For</th><th>Mode</th><th class="r">Amount</th><th></th></tr></thead><tbody>${b.payments.map(x=>`<tr><td>${x.rc}${x.edited?'<div class="muted" style="font-size:12px">edited</div>':''}</td><td>${nice(x.date)}</td><td>${esc(x.note)}</td><td>${esc(x.mode)}${x.ref?`<div class="muted" style="font-size:12px">${esc(x.ref)}</div>`:''}</td><td class="r"><b>${inr(x.amount)}</b></td><td style="white-space:nowrap"><button class="btn sm" data-act="rcpt" data-id="${b.id}" data-rc="${x.rc}">Receipt</button>${canEditPay(b)?` <button class="btn sm" data-act="editpay" data-id="${b.id}" data-rc="${x.rc}">Edit</button>`:''}${isAdm()?` <button class="btn sm danger" data-act="delpay" data-id="${b.id}" data-rc="${x.rc}">Delete</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:0">No payments yet.</p>';
   openModal(`<div class="mhead"><div><div class="label">${b.id}</div><h2>${esc(b.customer.name)}</h2></div>${pill(st)}<button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="mbody">
-    ${b.cancelled?`<div class="warn st-cancelled">Cancelled on ${nice(b.cancelled.date)}. ${esc(b.cancelled.reason||'')} ${money?`Refund ${b.cancelled.pct}% of amount paid: ${inr(b.cancelled.refund)}.`:''}</div>`:''}
+    ${b.cancelled?`<div class="warn st-cancelled">Cancelled on ${nice(b.cancelled.date)}. ${esc(b.cancelled.reason||'')} ${money&&!SM?`Refund ${b.cancelled.pct}% of amount paid: ${inr(b.cancelled.refund)}.`:''}</div>`:''}
     ${!isAdm()&&hasGrant(b.id)?`<div class="note">The admin has allowed you to edit this booking and its receipts today.</div>`:''}
     ${b.override?`<div class="note">Booked with admin override on a floor already held by another customer.</div>`:''}
     ${(b.history||[]).length?`<div class="note">Last edited ${nice(b.history[b.history.length-1].d)} by ${esc(b.history[b.history.length-1].by)}.</div>`:''}
@@ -1118,6 +1151,7 @@ function showBooking(id){
       <div><span>Paid</span><span>${inr(t.paid)}</span></div>
       <div class="bal"><span>Balance</span><span>${inr(b.cancelled?0:t.balance)}</span></div></div></div>
     <div class="sect"><h3>Payments</h3>${pays}${isAdm()&&(b.delPay||[]).length?`<p class="muted" style="margin:8px 0 0;font-size:12px">Deleted receipts: ${b.delPay.map(x=>esc(x.rc)+' '+inr(x.amount)+' ('+nice(x.deleted.d)+', '+esc(x.deleted.reason)+')').join('; ')}</p>`:''}</div>`:''}
+    ${SM&&!b.cancelled?`<div class="sect"><h3>Payment status</h3><div class="paybtns">${[['pending','Pending'],['advance','Advance received'],['paid','Payment received']].map(([k,l])=>`<button class="btn ${({tentative:'pending',confirmed:'advance',paid:'paid'})[st]===k?'primary':''}" ${p.pay?`data-act="setpay" data-id="${b.id}" data-v="${k}"`:'disabled'}>${l}</button>`).join('')}</div>${p.pay?'':'<p class="muted" style="margin:6px 0 0">Only admin or manager can change this.</p>'}</div>`:''}
     <div id="actArea"></div>
   </div>
   <div class="mfoot">
@@ -1127,7 +1161,7 @@ function showBooking(id){
     ${canEditBk(b)?`<button class="btn" data-act="editbk" data-id="${b.id}">Edit booking</button>`:''}
     ${isAdm()?`<button class="btn" data-act="grantbk" data-id="${b.id}">Permissions</button><button class="btn danger" data-act="delbk" data-id="${b.id}">Delete booking</button>`:''}
     ${!b.cancelled&&p.cancel?`<button class="btn danger" data-act="cancelbk" data-id="${b.id}">Cancel booking</button>`:''}
-    ${!b.cancelled&&p.pay&&t.balance>0?`<button class="btn primary" data-act="addpay" data-id="${b.id}">Record payment</button>`:''}
+    ${!b.cancelled&&p.pay&&!SM&&t.balance>0?`<button class="btn primary" data-act="addpay" data-id="${b.id}">Record payment</button>`:''}
   </div>`);
 }
 function payPanel(id){
@@ -1151,6 +1185,7 @@ function payPanel(id){
 }
 function cancelPanel(id){
   const b=S.bookings.find(x=>x.id===id);const t=totals(b);
+  if(SIMPLE()){$('#actArea').innerHTML=`<form class="panel" id="canForm"><b>Cancel ${b.id}?</b><label class="field"><span>Reason</span><input type="text" id="c-reason" placeholder="e.g. Date changed by customer"></label><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-act="clearact">Keep booking</button><button class="btn danger solid" type="submit">Cancel booking</button></div></form>`;$('#canForm').addEventListener('submit',e=>{e.preventDefault();doCancel(b,$('#c-reason').value.trim())});return}
   const days=Math.round((parse(b.date)-TODAY)/864e5);const pct=days>=30?75:days>=15?50:0;const refund=Math.round(t.paid*pct/100);
   $('#actArea').innerHTML=`<form class="panel" id="canForm"><b>Cancel ${b.id}?</b>
     <div class="sum num"><div><span>Days before event</span><b>${days}</b></div><div><span>Refund rule</span><span>${pct}% of amount paid</span></div><div><span>Amount paid</span><span>${inr(t.paid)}</span></div><div class="bal"><span>Refund due</span><span>${inr(refund)}</span></div></div>
@@ -1162,11 +1197,12 @@ function cancelPanel(id){
 }
 function waPanel(id){
   const b=S.bookings.find(x=>x.id===id);const t=totals(b);const st=status(b);
-  const msg=b.cancelled?`Dear ${b.customer.name},\nYour booking ${b.id} for ${hallNames(b)} on ${nice(b.date)} has been cancelled.${b.cancelled.refund?`\nRefund of ${inr(b.cancelled.refund)} will be processed.`:''}\n– ${S.co.name}`
+  const msg=SIMPLE()?(b.cancelled?`Dear ${b.customer.name},\nYour booking ${b.id} for ${hallNames(b)} on ${nice(b.date)} has been cancelled.\n– ${S.co.name}`:`Dear ${b.customer.name},\nYour booking ${b.id} is ${st==='tentative'?'reserved (advance not yet received)':st==='confirmed'?'confirmed (advance received)':'confirmed (payment received)'}.\nHall: ${hallNames(b)}\nDate: ${nice(b.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}\nSession: ${SLOTS[b.slot].name} (${SLOTS[b.slot].time})\n${st==='tentative'?'Please pay the advance to confirm your date.\n':''}Thank you – ${S.co.name}`)
+   :b.cancelled?`Dear ${b.customer.name},\nYour booking ${b.id} for ${hallNames(b)} on ${nice(b.date)} has been cancelled.${b.cancelled.refund?`\nRefund of ${inr(b.cancelled.refund)} will be processed.`:''}\n– ${S.co.name}`
    :`Dear ${b.customer.name},\nYour booking ${b.id} is ${st==='tentative'?'reserved (tentative)':'confirmed'}.\nHall: ${hallNames(b)}\nDate: ${nice(b.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}\nSession: ${SLOTS[b.slot].name} (${SLOTS[b.slot].time})\nTotal: ${inr(t.total)} | Paid: ${inr(t.paid)} | Balance: ${inr(t.balance)}\n${st==='tentative'?'Please pay an advance to confirm your date.\n':''}Thank you – ${S.co.name}`;
   $('#actArea').innerHTML=`<div class="panel"><b>Message to +91 ${esc(b.customer.phone)}</b><div class="msg" id="waMsg">${esc(msg)}</div>
-    <div class="note">In the full version this is sent automatically through WhatsApp Business / SMS when a booking is saved, paid or cancelled.</div>
-    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="clearact">Close</button><button class="btn primary" data-act="copywa">Copy message</button></div></div>`;
+    <div class="note">Tap <b>Open WhatsApp</b>, then press Send. (Fully automatic sending needs the WhatsApp Business service on the live server.)</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="clearact">Close</button><a class="btn primary" target="_blank" rel="noopener" href="${waLink(b.customer.phone,msg)}">Open WhatsApp</a><button class="btn primary" data-act="copywa">Copy message</button></div></div>`;
   $('#actArea').scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 
@@ -1899,12 +1935,14 @@ function renderReports(){
     <div class="acts"><button class="btn sm" data-act="rprev" aria-label="Previous month">‹</button><b style="font-family:var(--font-d);font-size:17px;align-self:center;min-width:140px;text-align:center">${repMonth.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</b><button class="btn sm" data-act="rnext" aria-label="Next month">›</button></div></div>
   <div class="kpis">
     <div class="kpi"><div class="label">Bookings</div><div class="v num">${mb.length}</div><div class="d">${S.bookings.filter(b=>b.cancelled&&b.date.slice(0,7)===ym).length} cancelled</div></div>
+    ${SIMPLE()?`<div class="kpi"><div class="label">Pending</div><div class="v num">${mb.filter(b=>status(b)==='tentative').length}</div><div class="d">no advance yet</div></div><div class="kpi"><div class="label">Advance received</div><div class="v num">${mb.filter(b=>status(b)==='confirmed').length}</div><div class="d">bookings</div></div><div class="kpi"><div class="label">Payment received</div><div class="v num">${mb.filter(b=>status(b)==='paid').length}</div><div class="d">bookings</div></div>`:`
     <div class="kpi"><div class="label">Taxable revenue</div><div class="v num">${inr(taxable)}</div><div class="d">before GST</div></div>
     <div class="kpi"><div class="label">GST payable</div><div class="v num">${inr(gst)}</div><div class="d">CGST ${inr(gst/2)} · SGST ${inr(gst/2)}</div></div>
     <div class="kpi"><div class="label">Collections</div><div class="v num">${inr(cash+upi)}</div><div class="d">Cash ${inr(cash)} · UPI ${inr(upi)}</div></div>
+`}
   </div>
   <div class="two">
-    <div class="card"><h2>Revenue by hall (before GST)</h2><div class="bars">${byHall.map(x=>`<div class="bar"><span><b>${esc(x.h.name)}</b></span><div class="tr"><div class="fl" style="width:${x.rev/maxRev*100}%"></div></div><span class="v num">${inr(x.rev)}</span></div>`).join('')}</div></div>
+    <div class="card" ${SIMPLE()?'hidden':''}><h2>Revenue by hall (before GST)</h2><div class="bars">${byHall.map(x=>`<div class="bar"><span><b>${esc(x.h.name)}</b></span><div class="tr"><div class="fl" style="width:${x.rev/maxRev*100}%"></div></div><span class="v num">${inr(x.rev)}</span></div>`).join('')}</div></div>
     <div class="card"><h2>Occupancy (slots filled)</h2><div class="bars">${byHall.map(x=>`<div class="bar"><span><b>${esc(x.h.name)}</b></span><div class="tr"><div class="fl g" style="width:${x.occ}%"></div></div><span class="v num">${x.occ}% · ${x.n}</span></div>`).join('')}</div>
       <p class="note" style="margin:12px 0 0">Each day has 2 slots per hall. A full-day booking fills both.</p></div>
     <div class="card"><h2>Bookings by event type</h2><div class="list">${Object.entries(ev).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><div class="grow">${esc(k)}</div><b class="num">${v}</b></div>`).join('')||'<p class="muted">No bookings this month.</p>'}</div></div>
@@ -1959,6 +1997,10 @@ function renderMaster(){
       </div>
       <div class="note" style="margin:12px 0">In the live product this decides what each customer has paid for and when access ends.</div>
       <button class="btn primary" type="submit">Save</button></form>
+    <form class="card" id="simForm"><h2>Payment mode</h2>
+      <p class="muted" style="margin:0 0 10px">Simple mode hides the Payment &amp; invoice page, GST invoices, receipts and all amounts. Each booking just shows <b>Pending</b>, <b>Advance received</b> or <b>Payment received</b>.</p>
+      <label class="hbox"><input type="checkbox" id="md-simple" ${SIMPLE()?'checked':''}><span><b>Simple payment mode</b><small>Status only, no amounts or invoices</small></span></label>
+      <div style="margin-top:12px"><button class="btn primary" type="submit">Apply</button></div></form>
     <form class="card" id="modForm"><h2>Modules for this customer</h2>
       <p class="muted" style="margin:0 0 10px">Switch a module off to hide it for every login except Master. Bookings, calendar and dashboard are always on.</p>
       ${Object.entries(MODULE_LABELS).map(([k,l])=>`<label class="hbox"><input type="checkbox" id="md-${k}" ${S.modules[k]!==false?'checked':''}><span><b>${l}</b></span></label>`).join('')}
@@ -1975,11 +2017,112 @@ function renderMaster(){
   </div></div>`;
 }
 
+
+/* ================= SIMPLE PAYMENT HELPERS, HALL CALENDAR, ONLINE REQUESTS ================= */
+const waLink=(ph,msg)=>'https://wa.me/91'+String(ph||'').replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(msg);
+async function setPay(id,v){
+  const b=S.bookings.find(x=>x.id===id);if(!b||!perm().pay)return;
+  const prev=b.pay,ph=(b.history||[]).length;
+  b.pay=v;(b.history=b.history||[]).push({d:T,by:perm().user,t:'Payment status: '+({pending:'Pending',advance:'Advance received',paid:'Payment received'})[v]});
+  const ok=await commit(()=>{b.pay=prev;b.history.length=ph});
+  if(ok){go(view);showBooking(id);toast('Payment status updated')}
+}
+async function doCancel(b,reason){
+  const prev=b.cancelled;b.cancelled={date:T,pct:0,refund:0,reason:reason||'',by:perm().user};
+  const ok=await commit(()=>{b.cancelled=prev});
+  if(ok){go(view);showBooking(b.id);toast(b.id+' cancelled · session is free again')}
+}
+async function quickCancel(id){
+  const b=S.bookings.find(x=>x.id===id);if(!b||!perm().cancel)return;
+  if(!confirm('Cancel booking '+b.id+' of '+b.customer.name+'? The date becomes free.'))return;
+  const prev=b.cancelled;b.cancelled={date:T,pct:0,refund:0,reason:'Cancelled – advance not received',by:perm().user};
+  const ok=await commit(()=>{b.cancelled=prev});
+  if(ok){go(view);toast(b.id+' cancelled · date is free again')}
+}
+
+/* ---- per-hall calendar ---- */
+let hcHall='uma',hcMonth=new Date(TODAY.getFullYear(),TODAY.getMonth(),1),hcSel=null;
+function halfOf(hid,ds,sl){const st=slotState(hid,ds,sl);if(st.own){const q=status(st.own);return{b:st.own,c:q==='tentative'?'hc-y':'hc-o'}}if(st.holder)return{na:st.holder,c:'hc-na'};return{c:'hc-g'}}
+function renderHallCal(){
+  const p=perm(),h=hallOf(hcHall),y=hcMonth.getFullYear(),m=hcMonth.getMonth(),days=new Date(y,m+1,0).getDate(),off=new Date(y,m,1).getDay();
+  let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="wd">${d}</div>`).join('');
+  for(let i=0;i<off;i++)cells+='<div class="hcd out"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=ymd(new Date(y,m,d)),a=halfOf(h.id,ds,'M'),c=halfOf(h.id,ds,'N');
+    cells+=`<button class="hcd${ds===T?' tod':''}${ds<T?' past':''}${ds===hcSel?' sel':''}" data-hcd="${ds}" aria-label="${ds}"><span class="dn num">${d}</span><span class="hh ${a.c}">Morning</span><span class="hh ${c.c}">Night</span></button>`;
+  }
+  let panel='';
+  if(hcSel){
+    const rows=['M','N'].map(sl=>{
+      const x=halfOf(h.id,hcSel,sl);let inner;
+      if(x.b){const b=x.b,q=status(b);inner=`<div class="grow"><b>${esc(b.customer.name)}</b> · ${esc(b.event)} ${b.slot==='F'?'<span class="pill st-neutral">Full day &amp; night</span>':''}<div class="s muted">${esc(hallNames(b))} · ${esc(b.customer.phone)}</div></div>${pill(q)}<button class="btn sm" data-open="${b.id}">Open</button>${q==='tentative'&&p.cancel?`<button class="btn sm danger" data-act="qcancel" data-id="${b.id}">Cancel</button>`:''}`}
+      else if(x.na)inner=`<div class="grow muted">Not available: ${esc(x.na.customer.name)} holds this floor</div>`;
+      else inner=`<div class="grow"><b style="color:#15803d">Free</b></div>${p.book&&hcSel>=T?`<button class="btn sm primary" data-book="${h.id}|${hcSel}|${sl}">Book now</button>`:''}`;
+      return`<div class="row"><span class="pill ${x.c}" style="min-width:76px;justify-content:center">${sl==='M'?'Morning':'Night'}</span>${inner}</div>`}).join('');
+    panel=`<div class="card" id="hcPanel"><h2>${esc(h.name)} · ${nice(hcSel,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2><div class="list">${rows}</div><p class="muted" style="margin:8px 0 0;font-size:12px">Morning ${SLOTS.M.time} · Night ${SLOTS.N.time}</p></div>`;
+  }
+  return`<div class="phead"><div><h1>Hall calendar</h1><div class="sub">Pick a hall to see its own calendar. Every day shows Morning and Night.</div></div>${p.book?`<div class="acts"><button class="btn primary" data-book="${h.id}||">+ New booking</button></div>`:''}</div>
+  <div class="tabs" style="margin:0 0 10px;flex-wrap:wrap">${HALLS.map(x=>`<button class="${x.id===hcHall?'on':''}" data-hch="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+  <div class="calbar"><button class="btn sm" data-act="hcprev" aria-label="Previous month">‹</button><div class="mon">${hcMonth.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div><button class="btn sm" data-act="hcnext" aria-label="Next month">›</button><button class="btn sm" data-act="hctoday">Today</button></div>
+  <div class="hckey"><span class="hc-g">Free</span><span class="hc-y">Booked – no advance</span><span class="hc-o">Booked – advance / paid</span><span class="hc-na">Floor held by another customer</span></div>
+  <div class="hcgrid">${cells}</div>${panel?`<div style="margin-top:14px">${panel}</div>`:'<p class="muted" style="margin-top:10px">Tap a date to see details.</p>'}`;
+}
+
+/* ---- online booking requests ---- */
+const reqs=()=>S.onreq||(S.onreq=[]);
+const canReq=()=>['master','admin','manager'].includes(role);
+const bookUrl=()=>location.href.replace(/[#?].*$/,'').replace(/[^\/]*$/,'')+'book.html';
+const reqHalls=r=>r.halls.map(id=>(hallOf(id)||{name:id}).name).join(', ');
+function demoReqs(){const d=n=>ymd(addDays(TODAY,n));return[
+  {id:'RQ-0001',name:'Anil Kumar',phone:'9847012345',event:'Wedding',guests:600,msg:'Need decoration space too.',halls:['thejas'],date:d(40),slot:'F',created:T,status:'pending'},
+  {id:'RQ-0002',name:'Divya S',phone:'9946098765',event:'Birthday party',guests:80,msg:'',halls:['dining'],date:d(25),slot:'N',created:T,status:'pending'}]}
+function reqAlerts(){if(!canReq())return[];return reqs().filter(r=>r.status==='pending').slice(0,3).map(r=>`<button class="row linkrow" data-nav="requests"><span class="pill st-tentative">Request</span><div class="grow"><div class="t" style="font-weight:600">${esc(r.name)} asks for ${esc(reqHalls(r))}</div><div class="s">${nice(r.date)} · ${SLOTS[r.slot].short} · ${esc(r.event)}</div></div></button>`)}
+function reqCard(r){
+  const c=checkAvail(r.halls,r.date,r.slot,r.phone);const busy=c.taken.length||c.locks.length;
+  return`<div class="reqc"><div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div class="grow"><b>${esc(r.name)}</b> · <span class="num">+91 ${esc(r.phone)}</span><div class="muted" style="font-size:13px">${r.id} · received ${nice(r.created)}</div></div>${busy?'<span class="pill st-cancelled">Date now taken</span>':'<span class="pill st-paid">Still free</span>'}</div>
+  <div class="kv" style="margin-top:8px"><div><small>Hall</small><b>${esc(reqHalls(r))}</b></div><div><small>Date</small><b>${nice(r.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b></div><div><small>Session</small><b>${SLOTS[r.slot].short} · ${SLOTS[r.slot].name}</b></div><div><small>Event</small><b>${esc(r.event)}</b></div><div><small>Guests</small><b class="num">${r.guests||'—'}</b></div></div>
+  ${r.msg?`<div class="note" style="margin-top:8px">“${esc(r.msg)}”</div>`:''}
+  <div class="acts2"><button class="btn primary" data-act="reqacc" data-id="${r.id}">Accept</button><button class="btn danger" data-act="reqrej" data-id="${r.id}">Reject</button></div></div>`}
+function renderRequests(){
+  const pend=reqs().filter(r=>r.status==='pending').sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id));
+  const hist=reqs().filter(r=>r.status!=='pending').sort((a,b)=>(b.decided||'').localeCompare(a.decided||'')||b.id.localeCompare(a.id)).slice(0,60);
+  const u=bookUrl();
+  return`<div class="phead"><div><h1>Online booking requests</h1><div class="sub">Customers send a request from the booking link. Accept makes a booking (Pending until the advance), Reject tells them no. Either way you send a WhatsApp reply.</div></div></div>
+  <div class="card"><h2>Customer booking link</h2><div class="row"><div class="grow num" style="word-break:break-all">${esc(u)}</div><button class="btn sm" data-act="copylink">Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(u)}">Open</a></div><p class="muted" style="margin:8px 0 0;font-size:12px">Share this link on WhatsApp, Instagram or your website. A customer can have at most 3 waiting requests.</p></div>
+  <div class="card"><h2>Waiting for your answer (${pend.length})</h2>${canReq()?(pend.map(reqCard).join('')||'<p class="muted">No waiting requests.</p>'):'<p class="muted">Only Admin and Manager can answer requests.</p>'}</div>
+  <div class="card"><h2>Earlier requests</h2>${hist.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Request</th><th>Customer</th><th>Hall · date</th><th>Result</th><th></th></tr></thead><tbody>${hist.map(r=>`<tr><td>${r.id}</td><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.phone)}</div></td><td>${esc(reqHalls(r))}<div class="muted" style="font-size:12px">${nice(r.date)} · ${SLOTS[r.slot].short}</div></td><td><span class="pill ${r.status==='accepted'?'st-paid':'st-cancelled'}">${r.status==='accepted'?'Accepted':'Rejected'}</span>${r.booking?`<div class="muted" style="font-size:12px">${r.booking}</div>`:''}${r.reason?`<div class="muted" style="font-size:12px">${esc(r.reason)}</div>`:''}</td><td>${canReq()?`<button class="btn sm" data-act="reqwa" data-id="${r.id}">WhatsApp</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Nothing yet.</p>'}</div>`;
+}
+function acceptReq(id){const r=reqs().find(x=>x.id===id);if(!r||!canReq())return;bookingForm(r.halls[0]+'|'+r.date+'|'+r.slot,null,id)}
+async function markReqAccepted(b){
+  const id=reqFrom;reqFrom=null;const r=reqs().find(x=>x.id===id);if(!r)return;
+  const prev={...r};Object.assign(r,{status:'accepted',booking:b.id,decided:T,by:perm().user});
+  const ok=await commit(()=>Object.assign(r,prev));
+  if(view==='requests')go('requests');navBadge();
+  if(ok)reqWaModal(id);
+}
+function rejectReq(id){
+  const r=reqs().find(x=>x.id===id);if(!r||!canReq())return;
+  openModal(`<div class="mhead"><h2>Reject ${r.id}</h2><button class="x" data-act="close" aria-label="Close">×</button></div><form id="rejForm"><div class="mbody"><p style="margin:0 0 10px">${esc(r.name)} · ${esc(reqHalls(r))} · ${nice(r.date)} · ${SLOTS[r.slot].short}</p><label class="field"><span>Reason (the customer will see it)</span><input type="text" id="rj-reason" placeholder="e.g. Hall is not free on that date"></label><div id="rj-err"></div></div><div class="mfoot"><button type="button" class="btn" data-act="close">Back</button><span class="sp"></span><button class="btn danger solid" type="submit">Reject request</button></div></form>`);
+  $('#rejForm').addEventListener('submit',async e=>{e.preventDefault();const reason=$('#rj-reason').value.trim();
+    const prev={...r};Object.assign(r,{status:'rejected',reason,decided:T,by:perm().user});
+    const ok=await commit(()=>Object.assign(r,prev));if(!ok)return;
+    go('requests');reqWaModal(id)});
+}
+function reqWaModal(id){
+  const r=reqs().find(x=>x.id===id);if(!r)return;const co=S.co.name;
+  const d=nice(r.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  const msg=r.status==='accepted'?`Dear ${r.name},\nYour booking request ${r.id} is ACCEPTED.\nHall: ${reqHalls(r)}\nDate: ${d}\nSession: ${SLOTS[r.slot].name} (${SLOTS[r.slot].time})\nBooking no: ${r.booking}\nPlease pay the advance to confirm your date.\n– ${co}`
+   :`Dear ${r.name},\nSorry, we could not accept your booking request ${r.id} for ${reqHalls(r)} on ${d} (${SLOTS[r.slot].name}).${r.reason?'\nReason: '+r.reason:''}\nPlease contact us for other dates.\n– ${co}`;
+  openModal(`<div class="mhead"><h2>Tell the customer on WhatsApp</h2><button class="x" data-act="close" aria-label="Close">×</button></div><div class="mbody"><div class="warn ${r.status==='accepted'?'st-paid':'st-cancelled'}">Request ${r.id} ${r.status==='accepted'?'accepted':'rejected'}.</div><p style="margin:10px 0 4px"><b>Message to +91 ${esc(r.phone)}</b></p><div class="msg" id="waMsg">${esc(msg)}</div><div class="note">Tap <b>Open WhatsApp</b>, then press Send.</div></div><div class="mfoot"><button class="btn" data-act="close">Close</button><span class="sp"></span><button class="btn" data-act="copywa">Copy message</button><a class="btn primary" id="waOpen" target="_blank" rel="noopener" href="${waLink(r.phone,msg)}">Open WhatsApp</a></div>`);
+}
+
 /* ================= EVENTS ================= */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-nav],[data-open],[data-book],[data-act],[data-inv],[data-pf],[data-st],[data-ret],[data-slide],[data-cv],[data-req],[data-rq],[data-as],[data-eq],[data-rf],[data-sk],[data-viewas],[data-saveuser]');if(!t)return;
+  const t=e.target.closest('[data-nav],[data-open],[data-book],[data-act],[data-inv],[data-pf],[data-st],[data-ret],[data-slide],[data-cv],[data-req],[data-rq],[data-as],[data-eq],[data-rf],[data-sk],[data-viewas],[data-hch],[data-hcd],[data-saveuser]');if(!t)return;
   if(t.dataset.slide!==undefined){showSlide(+t.dataset.slide);return}
   if(t.dataset.cv){calView=t.dataset.cv;go('calendar');return}
+  if(t.dataset.hch){hcHall=t.dataset.hch;hcSel=null;go('hallcal');return}
+  if(t.dataset.hcd){hcSel=t.dataset.hcd;go('hallcal');const el=$('#hcPanel');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'});return}
   if(t.dataset.viewas){if(masterReal)login(t.dataset.viewas);return}
   if(t.dataset.saveuser){saveUser(t.dataset.saveuser);return}
   if(t.dataset.req){showReq(t.dataset.req);return}
@@ -2029,6 +2172,15 @@ document.addEventListener('click',e=>{
   else if(a==='cancelbk')cancelPanel(t.dataset.id);
   else if(a==='wa')waPanel(t.dataset.id);
   else if(a==='clearact')$('#actArea').innerHTML='';
+  else if(a==='setpay')setPay(t.dataset.id,t.dataset.v);
+  else if(a==='hcprev'){hcMonth=new Date(hcMonth.getFullYear(),hcMonth.getMonth()-1,1);hcSel=null;go('hallcal')}
+  else if(a==='hcnext'){hcMonth=new Date(hcMonth.getFullYear(),hcMonth.getMonth()+1,1);hcSel=null;go('hallcal')}
+  else if(a==='hctoday'){hcMonth=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);hcSel=T;go('hallcal')}
+  else if(a==='qcancel')quickCancel(t.dataset.id);
+  else if(a==='reqacc')acceptReq(t.dataset.id);
+  else if(a==='reqrej')rejectReq(t.dataset.id);
+  else if(a==='reqwa')reqWaModal(t.dataset.id);
+  else if(a==='copylink'){const u=bookUrl();try{navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast(u))}catch(err){toast(u)}}
   else if(a==='newgp')newGatePass();
   else if(a==='copywa'){const txt=$('#waMsg').textContent;try{navigator.clipboard.writeText(txt).then(()=>toast('Message copied'),()=>selectMsg())}catch(err){selectMsg()}}
 });
@@ -2038,6 +2190,7 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 document.addEventListener('submit',e=>{
   if(e.target.id==='licForm'){e.preventDefault();S.co.name=$('#lc-name').value.trim()||S.co.name;S.lic={plan:$('#lc-plan').value,valid:$('#lc-valid').value,support:$('#lc-sup').value.trim()};$('#coName').textContent=S.co.name;save();toast('Customer and licence saved');return}
+  if(e.target.id==='simForm'){e.preventDefault();S.modules.simple=$('#md-simple').checked;save();login('master');go('master');toast(S.modules.simple?'Simple payment mode ON':'Full payment mode ON');return}
   if(e.target.id==='modForm'){e.preventDefault();Object.keys(MODULE_LABELS).forEach(k=>S.modules[k]=$('#md-'+k).checked);save();login('master');go('master');toast('Modules updated');return}if(e.target.id==='setForm'){e.preventDefault();saveSettings()}});
 $('#loginForm').addEventListener('submit',e=>{e.preventDefault();if(REAL){doRealLogin();return}
   const u=$('#lg-user').value.trim().toLowerCase();$('#lg-err').innerHTML='';
@@ -2061,11 +2214,12 @@ const COLL={
   consum:{key:x=>x[0]},
   register:{key:x=>x.id},
   attendance:{key:x=>x.id},
+  onreq:{key:x=>x.id},
   equip:{key:x=>x.id},
   grants:{key:x=>x.id}
 };
 const SKEYS=['prices','co','limits','modules','lic','hallCfg','staff','eqCats','eqExtra','delBooks'];
-function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[],equip:[],grants:[],delBooks:[],eqCats:null,eqExtra:null}}
+function emptyState(){return{bookings:[],requests:[],gatepasses:[],assets:[],consum:[],register:[],seq:{bk:0,rc:0,inv:0,gp:0,pr:0,wo:0,asset:20},prices:clone(DEFAULT_PRICES),co:{...DEFAULT_CO},limits:{t1:10000,t2:100000},modules:{},lic:{plan:'Standard',valid:'',support:''},hallCfg:{},staff:[],attendance:[],equip:[],grants:[],onreq:[],delBooks:[],eqCats:null,eqExtra:null}}
 function snapOf(st){
   const o={};
   for(const [c,d] of Object.entries(COLL)){const m={};(st[c]||[]).forEach(x=>{m[d.key(x)]=JSON.stringify(x)});o[c]=m}
