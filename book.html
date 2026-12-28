@@ -17,6 +17,7 @@ h1{font-size:24px;margin:8px 0 2px}h2{font-size:17px;margin:0 0 10px}
 .tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 12px;border-radius:10px;font:inherit;font-weight:600}
 .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}.bar b{flex:1;text-align:center}
+.monsel{flex:1;font:inherit;font-weight:700;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .nav{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:44px;height:40px;font-size:20px}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .wd{text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
@@ -103,7 +104,7 @@ function draw(){
     pick+='</div>';
   }
   $('#app').innerHTML='<div class="card"><h2>1. Choose a hall</h2><div class="tabs">'+halls.map(h=>'<button class="'+(h.id===hall?'on':'')+'" data-h="'+h.id+'">'+esc(h.name)+'</button>').join('')+'</div><div class="muted" style="margin-top:6px">'+hallOf(hall).seats+' seats</div></div>'+
-   '<div class="card"><h2>2. Choose a date</h2><div class="bar"><button class="nav" id="pv" '+(month<=new Date(TODAY.getFullYear(),TODAY.getMonth(),1)?'disabled':'')+'>‹</button><b>'+month.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</b><button class="nav" id="nx" '+(month>=maxM?'disabled':'')+'>›</button></div>'+
+   '<div class="card"><h2>2. Choose a date</h2><div class="bar"><button class="nav" id="pv" '+(month<=new Date(TODAY.getFullYear(),TODAY.getMonth(),1)?'disabled':'')+'>‹</button><select id="ms2" class="monsel">'+Array.from({length:24},(_,i)=>{const d=new Date(TODAY.getFullYear(),TODAY.getMonth()+i,1);return'<option value="'+ymd(d)+'"'+(ymd(d)===ymd(month)?' selected':'')+'>'+d.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</option>'}).join('')+'</select><button class="nav" id="nx" '+(month>=maxM?'disabled':'')+'>›</button></div>'+
    '<div class="key"><span class="free">Free</span><span class="busy">Not available</span></div><div class="grid">'+cells+'</div></div>'+pick;
 }
 function form(){return'<h2 style="margin-top:14px">3. Your details</h2><form id="rf" novalidate>'+
@@ -122,7 +123,8 @@ document.addEventListener('click',async e=>{
   if(t.dataset.s){slot=t.dataset.s;extra=new Set();draw();return}
   if(t.id==='pv'||t.id==='nx'){month=new Date(month.getFullYear(),month.getMonth()+(t.id==='pv'?-1:1),1);sel=null;slot=null;await loadMonth(month);draw()}
 });
-document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.x){e.target.checked?extra.add(e.target.dataset.x):extra.delete(e.target.dataset.x)}});
+document.addEventListener('change',async e=>{if(e.target.id==='ms2'){const[y,m]=e.target.value.split('-').map(Number);month=new Date(y,m-1,1);sel=null;slot=null;await loadMonth(month);draw();return}
+  if(e.target.dataset&&e.target.dataset.x){e.target.checked?extra.add(e.target.dataset.x):extra.delete(e.target.dataset.x)}});
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='rf')return;e.preventDefault();
   const name=$('#nm').value.trim(),phone=$('#ph').value.replace(/\D/g,'');

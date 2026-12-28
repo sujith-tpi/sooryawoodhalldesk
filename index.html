@@ -187,6 +187,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 
 /* ---------- Calendar ---------- */
 .calbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.monsel{font:inherit;font-weight:700;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:170px}
 .calbar .mon{font-family:var(--font-d);font-size:20px;font-weight:700;min-width:170px;text-align:center}
 .legend{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .cal-scroll{overflow:auto;max-height:calc(100vh - 210px);border:1px solid var(--line);border-radius:12px;background:var(--surface)}
@@ -832,7 +833,7 @@ function renderCalendar(){
     ${p.book?`<div class="acts"><button class="btn primary" data-book="||">+ New booking</button></div>`:''}</div>
   <div class="calbar">
     <button class="btn sm" data-act="mprev" aria-label="Previous month">‹</button>
-    <div class="mon">${calMonth.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div>
+    ${monthSel('calMonSel',calMonth)}
     <button class="btn sm" data-act="mnext" aria-label="Next month">›</button>
     <button class="btn sm" data-act="mtoday">Today</button>
     <div class="tabs" style="margin:0 0 0 auto"><button class="${calView==='month'?'on':''}" data-cv="month">Calendar</button><button class="${calView==='list'?'on':''}" data-cv="list">Date list</button></div>
@@ -2019,6 +2020,9 @@ function renderMaster(){
 
 
 /* ================= SIMPLE PAYMENT HELPERS, HALL CALENDAR, ONLINE REQUESTS ================= */
+function monthSel(id,cur){const o=[];const k=(y,m)=>y+'-'+String(m+1).padStart(2,'0');const ck=k(cur.getFullYear(),cur.getMonth());
+  for(let i=-12;i<=36;i++){const d=new Date(TODAY.getFullYear(),TODAY.getMonth()+i,1);o.push(`<option value="${k(d.getFullYear(),d.getMonth())}" ${k(d.getFullYear(),d.getMonth())===ck?'selected':''}>${d.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</option>`)}
+  return`<select class="monsel" id="${id}" aria-label="Choose month">${o.join('')}</select>`}
 const waLink=(ph,msg)=>'https://wa.me/91'+String(ph||'').replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(msg);
 async function setPay(id,v){
   const b=S.bookings.find(x=>x.id===id);if(!b||!perm().pay)return;
@@ -2063,7 +2067,7 @@ function renderHallCal(){
   }
   return`<div class="phead"><div><h1>Hall calendar</h1><div class="sub">Pick a hall to see its own calendar. Every day shows Morning and Night.</div></div>${p.book?`<div class="acts"><button class="btn primary" data-book="${h.id}||">+ New booking</button></div>`:''}</div>
   <div class="tabs" style="margin:0 0 10px;flex-wrap:wrap">${HALLS.map(x=>`<button class="${x.id===hcHall?'on':''}" data-hch="${x.id}">${esc(x.name)}</button>`).join('')}</div>
-  <div class="calbar"><button class="btn sm" data-act="hcprev" aria-label="Previous month">‹</button><div class="mon">${hcMonth.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div><button class="btn sm" data-act="hcnext" aria-label="Next month">›</button><button class="btn sm" data-act="hctoday">Today</button></div>
+  <div class="calbar"><button class="btn sm" data-act="hcprev" aria-label="Previous month">‹</button>${monthSel('hcMonSel',hcMonth)}<button class="btn sm" data-act="hcnext" aria-label="Next month">›</button><button class="btn sm" data-act="hctoday">Today</button></div>
   <div class="hckey"><span class="hc-g">Free</span><span class="hc-y">Booked – no advance</span><span class="hc-o">Booked – advance / paid</span><span class="hc-na">Floor held by another customer</span></div>
   <div class="hcgrid">${cells}</div>${panel?`<div style="margin-top:14px">${panel}</div>`:'<p class="muted" style="margin-top:10px">Tap a date to see details.</p>'}`;
 }
@@ -2185,7 +2189,8 @@ document.addEventListener('click',e=>{
   else if(a==='copywa'){const txt=$('#waMsg').textContent;try{navigator.clipboard.writeText(txt).then(()=>toast('Message copied'),()=>selectMsg())}catch(err){selectMsg()}}
 });
 function selectMsg(){const r=document.createRange();r.selectNodeContents($('#waMsg'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Message selected – copy it')}
-document.addEventListener('change',e=>{if(e.target.id==='st-date'){staffDate=e.target.value||T;go('staff')}});
+document.addEventListener('change',e=>{if(e.target.id==='calMonSel'||e.target.id==='hcMonSel'){const[y,m]=e.target.value.split('-').map(Number);const d=new Date(y,m-1,1);if(e.target.id==='calMonSel'){calMonth=d;go('calendar')}else{hcMonth=d;hcSel=null;go('hallcal')}return}
+  if(e.target.id==='st-date'){staffDate=e.target.value||T;go('staff')}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 document.addEventListener('submit',e=>{
